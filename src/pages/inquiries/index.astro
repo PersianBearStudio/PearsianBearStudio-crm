@@ -1,0 +1,375 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { INQUIRY_STATUSES, STATUS_META } from '../../lib/status';
+import { SORT_OPTIONS } from '../../lib/inquiry-query';
+---
+
+<BaseLayout title="Inquiries" active="inquiries">
+  <div class="toolbar" role="search">
+    <div class="field grow">
+      <label class="field-label" for="q">Search</label>
+      <input
+        class="input"
+        id="q"
+        type="search"
+        placeholder="Name, email, company, ID or project type"
+        autocomplete="off"
+      />
+    </div>
+    <div class="field">
+      <label class="field-label" for="status-filter">Status</label>
+      <select class="select" id="status-filter">
+        <option value="all">All statuses</option>
+        {
+          INQUIRY_STATUSES.map((status) => (
+            <option value={status}>{STATUS_META[status].label}</option>
+          ))
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label class="field-label" for="type-filter">Project type</label>
+      <select class="select" id="type-filter">
+        <option value="">All types</option>
+      </select>
+    </div>
+    <div class="field">
+      <label class="field-label" for="sort">Sort</label>
+      <select class="select" id="sort">
+        {SORT_OPTIONS.map((option) => <option value={option.key}>{option.label}</option>)}
+      </select>
+    </div>
+    <button class="btn" type="button" id="reset-filters">Reset</button>
+  </div>
+
+  <p class="muted text-sm list-summary" id="result-summary" role="status">Loading inquiries…</p>
+
+  <section class="card table-card" aria-label="Inquiry list">
+    <div class="table-wrap" id="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th scope="col">ID</th>
+            <th scope="col">Contact</th>
+            <th scope="col">Company</th>
+            <th scope="col">Project type</th>
+            <th scope="col">Submitted</th>
+            <th scope="col">Status</th>
+            <th scope="col"><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody id="rows">
+          {
+            Array.from({ length: 5 }, () => (
+              <tr aria-hidden="true">
+                <td colspan="7" style="padding: 0.75rem">
+                  <div class="skeleton-row">
+                    <div class="skeleton" style="height: 1rem; flex: 1" />
+                    <div class="skeleton" style="height: 1rem; flex: 2" />
+                    <div class="skeleton" style="height: 1rem; flex: 1" />
+                  </div>
+                </td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="empty-state" id="empty-state" hidden>
+      <h3>No inquiries match your filters</h3>
+      <p>Try a different search term, or clear the filters to see every record.</p>
+      <button class="btn btn-primary" type="button" id="empty-reset">Reset filters</button>
+    </div>
+
+    <nav class="pagination" id="pagination" aria-label="Inquiry list pages"></nav>
+  </section>
+</BaseLayout>
+
+<style is:global>
+  .list-summary {
+    margin-bottom: var(--space-3);
+    min-height: 1.2em;
+  }
+
+  .table-card {
+    padding-top: var(--space-3);
+  }
+
+  .cell-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  .cell-stack strong {
+    font-weight: 650;
+  }
+
+  .cell-stack .muted {
+    font-size: var(--text-xs);
+  }
+
+  .mono {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    white-space: nowrap;
+  }
+</style>
+
+<script>
+  import { crmStore, loadCollections, queryInquiries } from '../../state/crm-store';
+  import {
+    DEFAULT_LIST_PARAMS,
+    PAGE_SIZE,
+    buildListSearch,
+    paginate,
+    parseListParams,
+    projectTypes,
+    sortToQuery,
+    type InquiryListParams,
+  } from '../../lib/inquiry-query';
+  import { formatDate } from '../../lib/format';
+  import { el, clear } from '../../scripts/ui/dom';
+  import { statusPill } from '../../scripts/ui/status-pill';
+  import { renderPagination } from '../../scripts/ui/pagination';
+  import { showToast } from '../../scripts/ui/toast';
+  import type { Inquiry } from '../../types/models';
+
+  const rowsHost = document.getElementById('rows');
+  const tableWrap = document.getElementById('table-wrap');
+  const emptyState = document.getElementById('empty-state');
+  const summary = document.getElementById('result-summary');
+  const paginationHost = document.getElementById('pagination');
+  const qInput = document.getElementById('q') as HTMLInputElement | null;
+  const statusSelect = document.getElementById('status-filter') as HTMLSelectElement | null;
+  const typeSelect = document.getElementById('type-filter') as HTMLSelectElement | null;
+  const sortSelect = document.getElementById('sort') as HTMLSelectElement | null;
+  const resetButton = document.getElementById('reset-filters');
+  const emptyReset = document.getElementById('empty-reset');
+
+  let params: InquiryListParams = parseListParams(window.location.search);
+  let typesLoaded = false;
+  let loadToken = 0;
+  let searchTimer = 0;
+
+  const viewUrl = (id: string): string => `/inquiries/view/?id=${encodeURIComponent(id)}`;
+
+  function syncControls(): void {
+    if (qInput) qInput.value = params.search;
+    if (statusSelect) statusSelect.value = params.status;
+    if (sortSelect) sortSelect.value = params.sort;
+  }
+
+  /** Rewrites the URL with the current filter params (no QA flags left). */
+  function syncUrl(): void {
+    const search = buildListSearch(params);
+    window.history.replaceState(null, '', `${window.location.pathname}${search}`);
+  }
+
+  function showSkeleton(): void {
+    if (!rowsHost) return;
+    clear(rowsHost);
+    for (let i = 0; i < 5; i += 1) {
+      const row = el('tr', { 'aria-hidden': 'true' }, [
+        el('td', { colspan: '7', style: 'padding: 0.75rem' }, [
+          el('div', { class: 'skeleton-row' }, [
+            el('div', { class: 'skeleton', style: 'height: 1rem; flex: 1' }),
+            el('div', { class: 'skeleton', style: 'height: 1rem; flex: 2' }),
+            el('div', { class: 'skeleton', style: 'height: 1rem; flex: 1' }),
+          ]),
+        ]),
+      ]);
+      rowsHost.appendChild(row);
+    }
+    if (tableWrap) tableWrap.hidden = false;
+    if (emptyState) emptyState.hidden = true;
+    if (summary) summary.textContent = 'Loading inquiries…';
+  }
+
+  function renderError(message: string): void {
+    if (summary) summary.textContent = `Could not load inquiries: ${message}`;
+    if (rowsHost) clear(rowsHost);
+    if (tableWrap) tableWrap.hidden = true;
+    if (emptyState) emptyState.hidden = true;
+    if (paginationHost) renderPagination(paginationHost, { page: 1, totalPages: 1, label: 'inquiries', onPageChange: () => undefined });
+  }
+
+  function buildRow(inquiry: Inquiry): HTMLTableRowElement {
+    const tr = el('tr', { class: 'clickable' }, [
+      el('td', { 'data-label': 'ID' }, [el('span', { class: 'mono' }, [inquiry.id])]),
+      el('td', { 'data-label': 'Contact' }, [
+        el('span', { class: 'cell-stack' }, [
+          el('strong', {}, [inquiry.fullName]),
+          el('span', { class: 'muted' }, [inquiry.email]),
+        ]),
+      ]),
+      el('td', { 'data-label': 'Company' }, [inquiry.companyName ?? '—']),
+      el('td', { 'data-label': 'Project type' }, [inquiry.projectType]),
+      el('td', { 'data-label': 'Submitted' }, [formatDate(inquiry.submittedAt)]),
+      el('td', { 'data-label': 'Status' }, [statusPill(inquiry.status, 'sm')]),
+      el('td', { 'data-label': '' }, [
+        el('a', { class: 'btn', href: viewUrl(inquiry.id) }, ['View']),
+      ]),
+    ]);
+    tr.addEventListener('click', (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest('a, button') !== null) return;
+      window.location.href = viewUrl(inquiry.id);
+    });
+    return tr;
+  }
+
+  function renderResults(items: Inquiry[]): void {
+    const { items: pageItems, totalPages, page } = paginate(items, params.page);
+    if (page !== params.page) {
+      params.page = page;
+      syncUrl();
+    }
+
+    const start = (page - 1) * PAGE_SIZE + 1;
+    const end = start + pageItems.length - 1;
+    const filtered =
+      params.search !== '' || params.status !== 'all' || params.projectType !== '';
+
+    if (summary) {
+      if (items.length === 0) {
+        summary.textContent = 'No inquiries match your filters.';
+      } else {
+        const noun = items.length === 1 ? 'inquiry' : 'inquiries';
+        summary.textContent = `Showing ${start}–${end} of ${items.length} ${
+          filtered ? 'matching ' : ''
+        }${noun}`;
+      }
+    }
+
+    if (items.length === 0) {
+      if (rowsHost) clear(rowsHost);
+      if (tableWrap) tableWrap.hidden = true;
+      if (emptyState) emptyState.hidden = false;
+      if (paginationHost) {
+        renderPagination(paginationHost, {
+          page: 1,
+          totalPages: 1,
+          label: 'inquiries',
+          onPageChange: () => undefined,
+        });
+      }
+      return;
+    }
+
+    if (tableWrap) tableWrap.hidden = false;
+    if (emptyState) emptyState.hidden = true;
+    if (rowsHost) {
+      clear(rowsHost);
+      for (const inquiry of pageItems) rowsHost.appendChild(buildRow(inquiry));
+    }
+    if (paginationHost) {
+      renderPagination(paginationHost, {
+        page,
+        totalPages,
+        label: 'inquiries',
+        onPageChange: (next) => {
+          params.page = next;
+          syncUrl();
+          void refresh();
+        },
+      });
+    }
+  }
+
+  function populateTypes(types: string[]): void {
+    if (!typeSelect || typesLoaded) return;
+    typesLoaded = true;
+    clear(typeSelect);
+    typeSelect.appendChild(el('option', { value: '' }, ['All types']));
+    for (const type of types) typeSelect.appendChild(el('option', { value: type }, [type]));
+    if (params.projectType !== '' && !types.includes(params.projectType)) {
+      params.projectType = '';
+    }
+    typeSelect.value = params.projectType;
+  }
+
+  async function refresh(): Promise<void> {
+    const token = ++loadToken;
+    showSkeleton();
+
+    try {
+      if (crmStore.get().inquiries === null) await loadCollections(['inquiries']);
+      const state = crmStore.get();
+      if (!state.inquiries) {
+        if (token !== loadToken) return;
+        renderError(state.lastError ?? 'no records returned');
+        return;
+      }
+
+      populateTypes(projectTypes(state.inquiries));
+
+      const results = await queryInquiries({
+        search: params.search === '' ? undefined : params.search,
+        status: params.status,
+        projectType: params.projectType === '' ? undefined : params.projectType,
+        ...sortToQuery(params.sort),
+      });
+
+      if (token !== loadToken) return; // a newer filter change won
+      renderResults(results);
+    } catch (error) {
+      if (token !== loadToken) return;
+      renderError(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  function applyFilterChange(): void {
+    params.page = 1;
+    syncUrl();
+    void refresh();
+  }
+
+  function resetFilters(): void {
+    params = { ...DEFAULT_LIST_PARAMS };
+    syncControls();
+    if (typeSelect) typeSelect.value = '';
+    applyFilterChange();
+  }
+
+  // --- Events ---
+  qInput?.addEventListener('input', () => {
+    window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(() => {
+      params.search = qInput.value;
+      applyFilterChange();
+    }, 250);
+  });
+
+  statusSelect?.addEventListener('change', () => {
+    params.status = statusSelect.value as InquiryListParams['status'];
+    applyFilterChange();
+  });
+
+  typeSelect?.addEventListener('change', () => {
+    params.projectType = typeSelect.value;
+    applyFilterChange();
+  });
+
+  sortSelect?.addEventListener('change', () => {
+    params.sort = sortSelect.value as InquiryListParams['sort'];
+    applyFilterChange();
+  });
+
+  resetButton?.addEventListener('click', resetFilters);
+  emptyReset?.addEventListener('click', resetFilters);
+
+  // Notice carried over from a delete on the detail page (?deleted=INQ-...).
+  const deletedId = new URLSearchParams(window.location.search).get('deleted');
+  if (deletedId !== null && deletedId !== '') {
+    showToast(`${deletedId} deleted.`, 'success');
+    // Strip it so a refresh does not repeat the notice.
+    const search = buildListSearch(parseListParams(window.location.search));
+    window.history.replaceState(null, '', `${window.location.pathname}${search}`);
+  }
+
+  syncControls();
+  void refresh();
+</script>

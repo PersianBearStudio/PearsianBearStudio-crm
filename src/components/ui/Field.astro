@@ -1,0 +1,68 @@
+---
+/**
+ * Labelled form field with hint + error slot (used by login, edit and
+ * compose forms). Errors are filled by scripts/ui/form-errors.ts via the
+ * `[data-error-for]` element.
+ */
+interface Props {
+  label: string;
+  name: string;
+  type?: 'text' | 'email' | 'password' | 'url' | 'search' | 'tel' | 'number' | 'date';
+  kind?: 'input' | 'textarea';
+  required?: boolean;
+  hint?: string;
+  placeholder?: string;
+  value?: string;
+  autocomplete?: string;
+  rows?: number;
+}
+
+const {
+  label,
+  name,
+  type = 'text',
+  kind = 'input',
+  required = false,
+  hint,
+  placeholder,
+  value,
+  autocomplete,
+  rows = 4,
+} = Astro.props;
+
+const controlId = `f-${name}`;
+const errorId = `err-${name}`;
+---
+
+<div class="field">
+  <label class="field-label" for={controlId}>
+    {label}{required && <span class="req" aria-hidden="true"> *</span>}
+  </label>
+  {
+    kind === 'textarea' ? (
+      <textarea
+        class="textarea"
+        id={controlId}
+        name={name}
+        rows={rows}
+        placeholder={placeholder}
+        required={required}
+        aria-describedby={hint ? `${controlId}-hint` : errorId}
+      >{value}</textarea>
+    ) : (
+      <input
+        class="input"
+        id={controlId}
+        name={name}
+        type={type}
+        value={value}
+        placeholder={placeholder}
+        autocomplete={autocomplete}
+        required={required}
+        aria-describedby={hint ? `${controlId}-hint` : errorId}
+      />
+    )
+  }
+  {hint && <p class="field-hint" id={`${controlId}-hint`}>{hint}</p>}
+  <p class="field-error" id={errorId} data-error-for={name} hidden></p>
+</div>

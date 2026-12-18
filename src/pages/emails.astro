@@ -1,0 +1,1600 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Field from '../components/ui/Field.astro';
+import { TEMPLATE_CATEGORIES, TEMPLATE_CATEGORY_LABELS } from '../lib/templates';
+import { PLACEHOLDER_NAMES, PLACEHOLDER_DESCRIPTIONS } from '../lib/template-render';
+---
+
+<BaseLayout title="Emails" active="emails">
+  <!-- Tabs: Templates / Compose / History. The active tab lives in ?tab=,
+       and ?compose=INQ-... deep-links into Compose (inquiry quick action). -->
+  <div class="tabs" role="tablist" aria-label="Email sections">
+    <button
+      class="tab"
+      type="button"
+      role="tab"
+      id="tab-templates"
+      aria-controls="panel-templates"
+      aria-selected="true"
+      data-tab="templates"
+    >
+      Templates
+    </button>
+    <button
+      class="tab"
+      type="button"
+      role="tab"
+      id="tab-compose"
+      aria-controls="panel-compose"
+      aria-selected="false"
+      tabindex="-1"
+      data-tab="compose"
+    >
+      Compose
+    </button>
+    <button
+      class="tab"
+      type="button"
+      role="tab"
+      id="tab-history"
+      aria-controls="panel-history"
+      aria-selected="false"
+      tabindex="-1"
+      data-tab="history"
+    >
+      History
+    </button>
+  </div>
+
+  <!-- ============ Templates ============ -->
+  <section
+    class="tab-panel"
+    role="tabpanel"
+    id="panel-templates"
+    aria-labelledby="tab-templates"
+    tabindex="0"
+  >
+    <div class="toolbar" role="search">
+      <div class="field grow">
+        <label class="field-label" for="tpl-search">Search templates</label>
+        <input
+          class="input"
+          id="tpl-search"
+          type="search"
+          placeholder="Name or subject"
+          autocomplete="off"
+        />
+      </div>
+      <div class="field">
+        <label class="field-label" for="tpl-category">Category</label>
+        <select class="select" id="tpl-category">
+          <option value="all">All categories</option>
+          {
+            TEMPLATE_CATEGORIES.map((category) => (
+              <option value={category}>{TEMPLATE_CATEGORY_LABELS[category]}</option>
+            ))
+          }
+        </select>
+      </div>
+      <button class="btn btn-primary" type="button" id="tpl-new">New template</button>
+    </div>
+
+    <p class="muted text-sm list-summary" id="tpl-summary" role="status">Loading templates…</p>
+
+    <section class="card table-card" aria-label="Template list">
+      <div class="table-wrap" id="tpl-table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Template</th>
+              <th scope="col">Category</th>
+              <th scope="col">Updated</th>
+              <th scope="col"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody id="tpl-rows">
+            {
+              Array.from({ length: 4 }, () => (
+                <tr aria-hidden="true">
+                  <td colspan="4" style="padding: 0.75rem">
+                    <div class="skeleton-row">
+                      <div class="skeleton" style="height: 1rem; flex: 2" />
+                      <div class="skeleton" style="height: 1rem; flex: 1" />
+                      <div class="skeleton" style="height: 1rem; flex: 1" />
+                    </div>
+                  </td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="empty-state" id="tpl-empty" hidden>
+        <h3 id="tpl-empty-title">No templates match your filters</h3>
+        <p id="tpl-empty-text">Try a different search term or category, or create a new template.</p>
+        <button class="btn btn-primary" type="button" id="tpl-empty-new">New template</button>
+      </div>
+    </section>
+  </section>
+
+  <!-- ============ Compose ============ -->
+  <section
+    class="tab-panel"
+    role="tabpanel"
+    id="panel-compose"
+    aria-labelledby="tab-compose"
+    tabindex="0"
+    hidden
+  >
+    <div class="honesty-banner" role="note">
+      <strong>Not sent — recorded only.</strong>
+      Saving records a <em>queued</em> email in History and on the inquiry. No email provider is
+      connected, so nothing is delivered.
+    </div>
+
+    <div class="compose-grid">
+      <form class="card compose-form" id="compose-form" novalidate>
+        <h2 class="card-title">New message</h2>
+
+        <div class="field">
+          <label class="field-label" for="compose-inquiry"
+            >Inquiry <span class="req" aria-hidden="true">*</span></label
+          >
+          <input
+            class="input"
+            id="compose-inquiry"
+            name="inquiry"
+            list="inquiry-list"
+            placeholder="Type an inquiry id, e.g. INQ-2026-0004"
+            autocomplete="off"
+            aria-describedby="compose-inquiry-hint"
+          />
+          <datalist id="inquiry-list"></datalist>
+          <p class="field-hint" id="compose-inquiry-hint">
+            The email is linked to this inquiry. Pick one to fill in the recipient and resolve
+            placeholders.
+          </p>
+          <p class="field-error" id="err-inquiry" data-error-for="inquiry" hidden></p>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="compose-template">Start from a template</label>
+          <select class="select" id="compose-template" name="template">
+            <option value="">No template (write from scratch)</option>
+          </select>
+        </div>
+
+        <Field
+          label="To"
+          name="recipientEmail"
+          type="email"
+          required
+          placeholder="recipient@example.com"
+        />
+        <Field label="Subject" name="subject" required placeholder="Subject line" />
+        <Field
+          label="Message"
+          name="body"
+          kind="textarea"
+          rows={9}
+          required
+          hint="Plain text only — line breaks are kept, nothing is rendered as HTML."
+        />
+
+        <div class="dialog-actions">
+          <button class="btn" type="button" id="compose-clear">Clear</button>
+          <button class="btn btn-primary" type="submit" id="compose-save">
+            Save to history (not sent)
+          </button>
+        </div>
+        <p class="muted text-sm" id="compose-hint" role="status"></p>
+      </form>
+
+      <aside class="card compose-preview" aria-labelledby="compose-preview-title">
+        <div class="card-head">
+          <h2 class="card-title" id="compose-preview-title">Live preview</h2>
+          <span class="muted text-sm" id="preview-context">sample values</span>
+        </div>
+        <p class="preview-subject" id="compose-preview-subject"></p>
+        <pre class="preview-body" id="compose-preview-body"></pre>
+        <div class="preview-missing" id="compose-missing" hidden>
+          <span class="preview-missing-title">Unresolved placeholders:</span>
+          <ul id="compose-missing-list"></ul>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============ History ============ -->
+  <section
+    class="tab-panel"
+    role="tabpanel"
+    id="panel-history"
+    aria-labelledby="tab-history"
+    tabindex="0"
+    hidden
+  >
+    <div class="toolbar" role="search">
+      <div class="field grow">
+        <label class="field-label" for="hist-search">Search</label>
+        <input
+          class="input"
+          id="hist-search"
+          type="search"
+          placeholder="Recipient or subject"
+          autocomplete="off"
+        />
+      </div>
+      <div class="field">
+        <label class="field-label" for="hist-channel">Channel</label>
+        <select class="select" id="hist-channel">
+          <option value="all">All channels</option>
+          <option value="email">Email</option>
+          <option value="note">Internal note</option>
+          <option value="call">Call</option>
+        </select>
+      </div>
+      <div class="field">
+        <label class="field-label" for="hist-inquiry">Inquiry</label>
+        <select class="select" id="hist-inquiry">
+          <option value="all">All inquiries</option>
+        </select>
+      </div>
+      <button class="btn" type="button" id="hist-reset">Reset</button>
+    </div>
+
+    <p class="muted text-sm list-summary" id="hist-summary" role="status">
+      Loading communications…
+    </p>
+
+    <section class="card table-card" aria-label="Communication history">
+      <div class="table-wrap" id="hist-table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Channel</th>
+              <th scope="col">Recipient</th>
+              <th scope="col">Subject / preview</th>
+              <th scope="col">Status</th>
+              <th scope="col">Inquiry</th>
+            </tr>
+          </thead>
+          <tbody id="hist-rows">
+            {
+              Array.from({ length: 5 }, () => (
+                <tr aria-hidden="true">
+                  <td colspan="6" style="padding: 0.75rem">
+                    <div class="skeleton-row">
+                      <div class="skeleton" style="height: 1rem; flex: 1" />
+                      <div class="skeleton" style="height: 1rem; flex: 2" />
+                      <div class="skeleton" style="height: 1rem; flex: 1" />
+                    </div>
+                  </td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="empty-state" id="hist-empty" hidden>
+        <h3 id="hist-empty-title">No communications match your filters</h3>
+        <p id="hist-empty-text">Adjust the search, channel or inquiry filter to see more records.</p>
+        <button class="btn btn-primary" type="button" id="hist-empty-reset">Reset filters</button>
+      </div>
+    </section>
+  </section>
+
+  <!-- ============ Template editor dialog ============ -->
+  <dialog class="dialog" id="template-dialog" aria-labelledby="template-dialog-title">
+    <form class="dialog-body" id="template-form" novalidate>
+      <h2 class="dialog-title" id="template-dialog-title">New template</h2>
+
+      <div class="dialog-grid">
+        <Field label="Template name" name="name" required placeholder="e.g. Kickoff questionnaire" />
+        <div class="field">
+          <label class="field-label" for="f-category"
+            >Category <span class="req" aria-hidden="true">*</span></label
+          >
+          <select class="select" id="f-category" name="category" required>
+            {
+              TEMPLATE_CATEGORIES.map((category) => (
+                <option value={category}>{TEMPLATE_CATEGORY_LABELS[category]}</option>
+              ))
+            }
+          </select>
+          <p class="field-error" id="err-category" data-error-for="category" hidden></p>
+        </div>
+        <div class="span-2">
+          <Field
+            label="Subject"
+            name="subject"
+            required
+            placeholder="e.g. Your proposal is ready — {{inquiry_id}}"
+          />
+        </div>
+        <div class="span-2">
+          <Field
+            label="Body"
+            name="body"
+            kind="textarea"
+            rows={8}
+            required
+            hint="Plain text. Placeholders below are filled in when a template is used."
+          />
+        </div>
+      </div>
+
+      <div class="placeholder-chips" aria-label="Supported placeholders">
+        {
+          PLACEHOLDER_NAMES.map((name) => (
+            <span class="chip" title={PLACEHOLDER_DESCRIPTIONS[name]}>
+              {`{{${name}}}`}
+            </span>
+          ))
+        }
+      </div>
+
+      <div class="editor-preview">
+        <span class="muted text-sm">Preview (sample values)</span>
+        <p class="preview-subject" id="tpl-editor-subject"></p>
+        <pre class="preview-body" id="tpl-editor-body"></pre>
+      </div>
+
+      <div class="dialog-actions">
+        <button class="btn" type="button" id="template-cancel">Cancel</button>
+        <button class="btn btn-primary" type="submit" id="template-save">Save template</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ============ Template preview dialog ============ -->
+  <dialog class="dialog" id="preview-dialog" aria-labelledby="preview-dialog-title">
+    <div class="dialog-body">
+      <h2 class="dialog-title" id="preview-dialog-title">Template preview</h2>
+      <div class="field">
+        <label class="field-label" for="preview-inquiry">Render with</label>
+        <select class="select" id="preview-inquiry">
+          <option value="">Sample values</option>
+        </select>
+      </div>
+      <div class="editor-preview">
+        <p class="preview-subject" id="preview-subject"></p>
+        <pre class="preview-body" id="preview-body"></pre>
+      </div>
+      <div class="preview-missing" id="preview-missing" hidden>
+        <span class="preview-missing-title">Unresolved placeholders:</span>
+        <ul id="preview-missing-list"></ul>
+      </div>
+      <div class="dialog-actions">
+        <button class="btn" type="button" id="preview-close">Close</button>
+      </div>
+    </div>
+  </dialog>
+</BaseLayout>
+
+<style is:global>
+  .tabs {
+    display: flex;
+    gap: var(--space-2);
+    border-bottom: 1px solid var(--border);
+    margin-bottom: var(--space-5);
+    flex-wrap: wrap;
+  }
+
+  .tab {
+    padding: 0.55rem 1rem;
+    border: none;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: var(--text-sm);
+    font-weight: 650;
+    cursor: pointer;
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  }
+
+  .tab:hover {
+    color: var(--text-primary);
+    background: var(--bg-surface-2);
+  }
+
+  .tab[aria-selected='true'] {
+    color: var(--accent-text);
+    border-bottom-color: var(--accent-text);
+  }
+
+  .tab-panel:focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 4px;
+    border-radius: var(--radius-sm);
+  }
+
+  .list-summary {
+    margin-bottom: var(--space-3);
+    min-height: 1.2em;
+  }
+
+  .table-card {
+    padding-top: var(--space-3);
+  }
+
+  .mono {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    white-space: nowrap;
+  }
+
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
+    flex-wrap: wrap;
+  }
+
+  /* --- Compose --- */
+  .honesty-banner {
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-md);
+    padding: var(--space-3) var(--space-4);
+    font-size: var(--text-sm);
+    color: var(--text-primary);
+    margin-bottom: var(--space-4);
+    line-height: var(--leading-normal);
+  }
+
+  .honesty-banner strong {
+    color: var(--accent-text);
+  }
+
+  .compose-grid {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: var(--space-4);
+    align-items: start;
+  }
+
+  @media (max-width: 980px) {
+    .compose-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .compose-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  .compose-preview {
+    position: sticky;
+    top: calc(var(--header-h) + var(--space-4));
+    min-width: 0;
+  }
+
+  .preview-subject {
+    font-weight: 700;
+    font-size: var(--text-sm);
+    margin-bottom: var(--space-2);
+    overflow-wrap: anywhere;
+  }
+
+  .preview-body {
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    color: var(--text-secondary);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    background: var(--bg-inset);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: var(--space-3);
+    margin: 0;
+    max-height: 320px;
+    overflow-y: auto;
+    line-height: var(--leading-normal);
+  }
+
+  .preview-missing {
+    margin-top: var(--space-3);
+    font-size: var(--text-xs);
+    color: var(--warning);
+    background: var(--warning-soft);
+    border: 1px solid var(--warning);
+    border-radius: var(--radius-sm);
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .preview-missing-title {
+    font-weight: 700;
+  }
+
+  .preview-missing ul {
+    margin: var(--space-1) 0 0;
+    padding-left: 1.1rem;
+  }
+
+  /* --- Template editor --- */
+  .placeholder-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .chip {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-full);
+    padding: 0.15rem 0.6rem;
+    color: var(--text-secondary);
+    cursor: help;
+  }
+
+  .editor-preview {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    border-top: 1px solid var(--border);
+    padding-top: var(--space-3);
+  }
+
+  /* --- Template list actions --- */
+  .row-actions {
+    display: flex;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .row-actions .btn {
+    padding: 0.35rem 0.7rem;
+    font-size: var(--text-xs);
+  }
+
+  .badge-system {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 750;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-secondary);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-full);
+    padding: 0.05rem 0.5rem;
+    margin-left: var(--space-2);
+    vertical-align: middle;
+  }
+
+  .tpl-name {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  .tpl-name strong {
+    font-weight: 650;
+    overflow-wrap: anywhere;
+  }
+
+  .tpl-name .muted {
+    font-size: var(--text-xs);
+    overflow-wrap: anywhere;
+  }
+
+  /* --- History cells --- */
+  .hist-subject {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  .hist-subject strong {
+    font-weight: 650;
+    overflow-wrap: anywhere;
+  }
+
+  .hist-preview {
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+
+  .hist-direction {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+  }
+
+  .comm-status-pill {
+    display: inline-block;
+    font-size: var(--text-xs);
+    font-weight: 700;
+    padding: 0.1rem 0.5rem;
+    border-radius: var(--radius-full);
+    white-space: nowrap;
+  }
+
+  .comm-status-pill.s-draft {
+    color: var(--status-closed);
+    background: var(--status-closed-soft);
+  }
+
+  .comm-status-pill.s-queued {
+    color: var(--warning);
+    background: var(--warning-soft);
+  }
+
+  .comm-status-pill.s-sent {
+    color: var(--success);
+    background: var(--success-soft);
+  }
+
+  .comm-status-pill.s-failed {
+    color: var(--danger);
+    background: var(--danger-soft);
+  }
+
+  .hist-inquiry-link {
+    color: var(--accent-text);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 560px) {
+    .row-actions {
+      justify-content: flex-start;
+    }
+  }
+</style>
+
+<script>
+  import { crmStore, loadCollections } from '../state/crm-store';
+  import {
+    createTemplate,
+    duplicateTemplate,
+    recordCommunication,
+    removeTemplate,
+    updateTemplate,
+  } from '../state/actions';
+  import {
+    SAMPLE_VALUES,
+    missingPlaceholders,
+    renderTemplate,
+    valuesFromInquiry,
+    type TemplateValues,
+  } from '../lib/template-render';
+  import { TEMPLATE_CATEGORY_LABELS } from '../lib/templates';
+  import { CHANNEL_LABELS, communicationStatusText } from '../lib/communications';
+  import { validateCommunication, validateTemplate, validateTemplateCreate } from '../lib/record-validation';
+  import { formatDateTime } from '../lib/format';
+  import { el, clear } from '../scripts/ui/dom';
+  import { confirmAction, closeDialog, openDialog } from '../scripts/ui/dialog';
+  import { showToast } from '../scripts/ui/toast';
+  import { clearFieldErrors, focusFirstError, setFieldError } from '../scripts/ui/form-errors';
+  import type {
+    Communication,
+    CommunicationChannel,
+    EmailTemplate,
+    Inquiry,
+    TemplateCategory,
+  } from '../types/models';
+  import type { CreateTemplateInput } from '../types/inputs';
+
+  type TabName = 'templates' | 'compose' | 'history';
+
+  const TABS: TabName[] = ['templates', 'compose', 'history'];
+
+  // --- Element handles ---
+  const tabButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+  const panels: Record<TabName, HTMLElement | null> = {
+    templates: document.getElementById('panel-templates'),
+    compose: document.getElementById('panel-compose'),
+    history: document.getElementById('panel-history'),
+  };
+
+  const tplRows = document.getElementById('tpl-rows');
+  const tplWrap = document.getElementById('tpl-table-wrap');
+  const tplEmpty = document.getElementById('tpl-empty');
+  const tplSummary = document.getElementById('tpl-summary');
+  const tplSearch = document.getElementById('tpl-search') as HTMLInputElement | null;
+  const tplCategory = document.getElementById('tpl-category') as HTMLSelectElement | null;
+
+  const composeForm = document.getElementById('compose-form') as HTMLFormElement | null;
+  const composeInquiry = document.getElementById('compose-inquiry') as HTMLInputElement | null;
+  const composeTemplate = document.getElementById('compose-template') as HTMLSelectElement | null;
+  const composeSave = document.getElementById('compose-save') as HTMLButtonElement | null;
+  const composeHint = document.getElementById('compose-hint');
+  const inquiryList = document.getElementById('inquiry-list');
+
+  const histRows = document.getElementById('hist-rows');
+  const histWrap = document.getElementById('hist-table-wrap');
+  const histEmpty = document.getElementById('hist-empty');
+  const histSummary = document.getElementById('hist-summary');
+  const histSearch = document.getElementById('hist-search') as HTMLInputElement | null;
+  const histChannel = document.getElementById('hist-channel') as HTMLSelectElement | null;
+  const histInquiry = document.getElementById('hist-inquiry') as HTMLSelectElement | null;
+
+  // --- Data ---
+  let inquiries: Inquiry[] = [];
+  let templates: EmailTemplate[] = [];
+  let communications: Communication[] = [];
+
+  // --- Tabs ---
+  let activeTab: TabName = 'templates';
+
+  function syncTabUrl(): void {
+    const params = new URLSearchParams(window.location.search);
+    params.delete('compose');
+    if (activeTab === 'templates') params.delete('tab');
+    else params.set('tab', activeTab);
+    const search = params.toString();
+    window.history.replaceState(
+      null,
+      '',
+      `${window.location.pathname}${search === '' ? '' : `?${search}`}`,
+    );
+  }
+
+  function selectTab(name: TabName, options: { syncUrl?: boolean } = {}): void {
+    if (!TABS.includes(name)) name = 'templates';
+    activeTab = name;
+    for (const button of tabButtons) {
+      const isActive = button.dataset.tab === name;
+      button.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      button.tabIndex = isActive ? 0 : -1;
+    }
+    for (const [key, panel] of Object.entries(panels)) {
+      if (panel) panel.hidden = key !== name;
+    }
+    if (options.syncUrl !== false) syncTabUrl();
+  }
+
+  for (const button of tabButtons) {
+    button.addEventListener('click', () => selectTab(button.dataset.tab as TabName));
+  }
+
+  // Arrow-key roving focus inside the tablist (APG pattern).
+  document.querySelector('[role="tablist"]')?.addEventListener('keydown', (event) => {
+    if (!(event instanceof KeyboardEvent)) return;
+    const index = TABS.indexOf(activeTab);
+    let next = index;
+    if (event.key === 'ArrowRight') next = (index + 1) % TABS.length;
+    else if (event.key === 'ArrowLeft') next = (index - 1 + TABS.length) % TABS.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = TABS.length - 1;
+    else return;
+    event.preventDefault();
+    const target = TABS[next];
+    if (target) {
+      selectTab(target);
+      document.getElementById(`tab-${target}`)?.focus();
+    }
+  });
+
+  // --- Shared helpers ---
+
+  function setText(id: string, text: string): void {
+    const node = document.getElementById(id);
+    if (node) node.textContent = text;
+  }
+
+  function formValue(form: HTMLFormElement, name: string): string {
+    const control = form.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null;
+    return control ? control.value : '';
+  }
+
+  function setFormValue(form: HTMLFormElement, name: string, value: string): void {
+    const control = form.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null;
+    if (control) control.value = value;
+  }
+
+  function inquiryById(id: string): Inquiry | undefined {
+    return inquiries.find((inquiry) => inquiry.id === id);
+  }
+
+  // ============ Templates ============
+
+  let templateFilter = { search: '', category: 'all' };
+  let editingTemplateId: string | null = null;
+  let editorDirty = false;
+  let previewTemplate: EmailTemplate | null = null;
+
+  function refreshTemplates() {
+    const query = templateFilter.search.trim().toLowerCase();
+    return templates.filter((template) => {
+      if (templateFilter.category !== 'all' && template.category !== templateFilter.category) {
+        return false;
+      }
+      if (query === '') return true;
+      return (
+        template.name.toLowerCase().includes(query) ||
+        template.subject.toLowerCase().includes(query)
+      );
+    });
+  }
+
+  function renderTemplateList(): void {
+    if (!tplRows || !tplWrap || !tplEmpty || !tplSummary) return;
+    const items = refreshTemplates();
+    clear(tplRows);
+
+    if (templates.length === 0) {
+      tplSummary.textContent = 'No templates yet.';
+      setText('tpl-empty-title', 'No templates yet');
+      setText(
+        'tpl-empty-text',
+        'Create the first template — the seven system templates are installed by the database migration and appear here once it has run.',
+      );
+      tplWrap.hidden = true;
+      tplEmpty.hidden = false;
+      return;
+    }
+    if (items.length === 0) {
+      tplSummary.textContent = 'No templates match your filters.';
+      setText('tpl-empty-title', 'No templates match your filters');
+      setText('tpl-empty-text', 'Try a different search term or category, or create a new template.');
+      tplWrap.hidden = true;
+      tplEmpty.hidden = false;
+      return;
+    }
+
+    tplSummary.textContent = `Showing ${items.length} of ${templates.length} template${
+      templates.length === 1 ? '' : 's'
+    }`;
+    tplWrap.hidden = false;
+    tplEmpty.hidden = true;
+
+    for (const template of items) {
+      const actions = el('div', { class: 'row-actions' }, [
+        el('button', { class: 'btn', type: 'button', 'data-action': 'preview', 'data-id': template.id }, ['Preview']),
+        el('button', { class: 'btn', type: 'button', 'data-action': 'edit', 'data-id': template.id }, ['Edit']),
+        el('button', { class: 'btn', type: 'button', 'data-action': 'duplicate', 'data-id': template.id }, ['Duplicate']),
+      ]);
+
+      const deleteButton = el('button', {
+        class: 'btn btn-danger',
+        type: 'button',
+        'data-action': 'delete',
+        'data-id': template.id,
+      }, ['Delete']);
+      if (template.isSystem) {
+        deleteButton.disabled = true;
+        deleteButton.title = 'System templates cannot be deleted — duplicate it instead.';
+        deleteButton.setAttribute('aria-disabled', 'true');
+      }
+      actions.appendChild(deleteButton);
+
+      const nameCell = el('td', { 'data-label': 'Template' }, [
+        el('span', { class: 'tpl-name' }, [
+          el('strong', {}, [template.name]),
+          el('span', { class: 'muted' }, [template.subject]),
+        ]),
+      ]);
+      if (template.isSystem) {
+        nameCell.querySelector('.tpl-name')?.appendChild(
+          el('span', { class: 'badge-system' }, ['System']),
+        );
+      }
+
+      tplRows.appendChild(
+        el('tr', {}, [
+          nameCell,
+          el('td', { 'data-label': 'Category' }, [TEMPLATE_CATEGORY_LABELS[template.category] ?? template.category]),
+          el('td', { 'data-label': 'Updated' }, [formatDateTime(template.updatedAt)]),
+          el('td', { 'data-label': '' }, [actions]),
+        ]),
+      );
+    }
+  }
+
+  tplSearch?.addEventListener('input', () => {
+    templateFilter.search = tplSearch.value;
+    renderTemplateList();
+  });
+  tplCategory?.addEventListener('change', () => {
+    templateFilter.category = tplCategory.value;
+    renderTemplateList();
+  });
+
+  // --- Template editor ---
+
+  function renderEditorPreview(): void {
+    const form = document.getElementById('template-form') as HTMLFormElement | null;
+    if (!form) return;
+    const subject = renderTemplate(formValue(form, 'subject'), SAMPLE_VALUES);
+    const body = renderTemplate(formValue(form, 'body'), SAMPLE_VALUES);
+    setText('tpl-editor-subject', subject === '' ? 'Subject preview…' : subject);
+    setText('tpl-editor-body', body === '' ? 'Message preview…' : body);
+  }
+
+  function openTemplateEditor(template: EmailTemplate | null): void {
+    const form = document.getElementById('template-form') as HTMLFormElement | null;
+    if (!form) return;
+    clearFieldErrors(form);
+    editingTemplateId = template?.id ?? null;
+    editorDirty = false;
+    setText('template-dialog-title', template ? `Edit “${template.name}”` : 'New template');
+    setFormValue(form, 'name', template?.name ?? '');
+    setFormValue(form, 'category', template?.category ?? 'general');
+    setFormValue(form, 'subject', template?.subject ?? '');
+    setFormValue(form, 'body', template?.body ?? '');
+    renderEditorPreview();
+    openDialog('template-dialog');
+    const nameInput = form.elements.namedItem('name') as HTMLInputElement | null;
+    nameInput?.focus();
+  }
+
+  function validateTemplateForm(form: HTMLFormElement): boolean {
+    clearFieldErrors(form);
+    const input: CreateTemplateInput = {
+      name: formValue(form, 'name').trim(),
+      category: formValue(form, 'category') as TemplateCategory,
+      subject: formValue(form, 'subject').trim(),
+      body: formValue(form, 'body').trim(),
+    };
+    const issues =
+      editingTemplateId === null
+        ? validateTemplateCreate(input)
+        : validateTemplate(input);
+    for (const issue of issues) setFieldError(form, issue.field, issue.message);
+    if (issues.length > 0) {
+      focusFirstError(form);
+      return false;
+    }
+    return true;
+  }
+
+  async function handleTemplateSubmit(event: Event): Promise<void> {
+    event.preventDefault();
+    const form = event.currentTarget as HTMLFormElement;
+    if (!validateTemplateForm(form)) return;
+
+    const input: CreateTemplateInput = {
+      name: formValue(form, 'name').trim(),
+      category: formValue(form, 'category') as TemplateCategory,
+      subject: formValue(form, 'subject').trim(),
+      body: formValue(form, 'body').trim(),
+    };
+    const saveButton = document.getElementById('template-save') as HTMLButtonElement | null;
+    if (saveButton) saveButton.disabled = true;
+    try {
+      if (editingTemplateId === null) {
+        await createTemplate(input);
+        showToast('Template created.', 'success');
+      } else {
+        await updateTemplate(editingTemplateId, input);
+        showToast('Template updated.', 'success');
+      }
+      // The mutation invalidated the cache - reload before re-rendering.
+      await loadCollections(['templates']);
+      templates = crmStore.get().templates ?? templates;
+      editorDirty = false;
+      closeDialog('template-dialog');
+      renderTemplateList();
+      populateTemplateSelect();
+    } catch (error) {
+      showToast(
+        `Could not save template: ${error instanceof Error ? error.message : String(error)}`,
+        'error',
+      );
+    } finally {
+      if (saveButton) saveButton.disabled = false;
+    }
+  }
+
+  /** Cheap unsaved-changes guard: confirm before discarding edits. */
+  async function requestCloseEditor(): Promise<void> {
+    if (!editorDirty) {
+      closeDialog('template-dialog');
+      return;
+    }
+    const discard = await confirmAction({
+      title: 'Discard unsaved changes?',
+      message: 'Your edits to this template have not been saved. Close and lose them?',
+      confirmLabel: 'Discard changes',
+      cancelLabel: 'Keep editing',
+    });
+    if (discard) {
+      editorDirty = false;
+      closeDialog('template-dialog');
+    }
+  }
+
+  // --- Template preview ---
+
+  function renderPreviewDialog(): void {
+    if (!previewTemplate) return;
+    const select = document.getElementById('preview-inquiry') as HTMLSelectElement | null;
+    const inquiryId = select?.value ?? '';
+    const inquiry = inquiryId === '' ? null : inquiryById(inquiryId);
+    const values = inquiry ? valuesFromInquiry(inquiry) : SAMPLE_VALUES;
+
+    setText('preview-subject', renderTemplate(previewTemplate.subject, values) || '—');
+    setText('preview-body', renderTemplate(previewTemplate.body, values));
+
+    const missing = [
+      ...new Set([
+        ...missingPlaceholders(previewTemplate.subject, values),
+        ...missingPlaceholders(previewTemplate.body, values),
+      ]),
+    ];
+    renderMissing('preview-missing', 'preview-missing-list', missing);
+  }
+
+  function renderMissing(listId: string, itemsId: string, missing: string[]): void {
+    const list = document.getElementById(listId);
+    const items = document.getElementById(itemsId);
+    if (!list || !items) return;
+    clear(items);
+    if (missing.length === 0) {
+      list.hidden = true;
+      return;
+    }
+    list.hidden = false;
+    for (const name of missing) {
+      items.appendChild(el('li', {}, [`{{${name}}}`]));
+    }
+  }
+
+  function openPreview(template: EmailTemplate): void {
+    previewTemplate = template;
+    setText('preview-dialog-title', `Preview — ${template.name}`);
+    const select = document.getElementById('preview-inquiry') as HTMLSelectElement | null;
+    if (select) select.value = '';
+    renderPreviewDialog();
+    openDialog('preview-dialog');
+  }
+
+  document.getElementById('preview-inquiry')?.addEventListener('change', renderPreviewDialog);
+  document.getElementById('preview-close')?.addEventListener('click', () => closeDialog('preview-dialog'));
+
+  // --- Template row actions (delegated) ---
+
+  tplRows?.addEventListener('click', (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const button = target?.closest<HTMLButtonElement>('button[data-action]');
+    if (!button) return;
+    const template = templates.find((item) => item.id === button.dataset.id);
+    if (!template) return;
+
+    const action = button.dataset.action;
+    if (action === 'preview') openPreview(template);
+    if (action === 'edit') openTemplateEditor(template);
+    if (action === 'duplicate') void duplicate(template);
+    if (action === 'delete') void remove(template);
+  });
+
+  async function duplicate(template: EmailTemplate): Promise<void> {
+    try {
+      const copy = await duplicateTemplate(template.id);
+      await loadCollections(['templates']);
+      templates = crmStore.get().templates ?? templates;
+      renderTemplateList();
+      populateTemplateSelect();
+      showToast(`Duplicated as “${copy.name}”.`, 'success');
+    } catch (error) {
+      showToast(
+        `Could not duplicate: ${error instanceof Error ? error.message : String(error)}`,
+        'error',
+      );
+    }
+  }
+
+  async function remove(template: EmailTemplate): Promise<void> {
+    if (template.isSystem) {
+      showToast('System templates cannot be deleted — duplicate it instead.', 'error');
+      return;
+    }
+    const confirmed = await confirmAction({
+      title: `Delete “${template.name}”?`,
+      message: 'The template is removed. This cannot be undone.',
+      confirmLabel: 'Delete template',
+      cancelLabel: 'Keep template',
+    });
+    if (!confirmed) return;
+    try {
+      await removeTemplate(template.id);
+      await loadCollections(['templates']);
+      templates = crmStore.get().templates ?? templates;
+      renderTemplateList();
+      populateTemplateSelect();
+      showToast(`“${template.name}” deleted.`, 'success');
+    } catch (error) {
+      showToast(
+        `Could not delete: ${error instanceof Error ? error.message : String(error)}`,
+        'error',
+      );
+    }
+  }
+
+  document.getElementById('tpl-new')?.addEventListener('click', () => openTemplateEditor(null));
+  document.getElementById('tpl-empty-new')?.addEventListener('click', () => openTemplateEditor(null));
+  document.getElementById('template-cancel')?.addEventListener('click', () => {
+    void requestCloseEditor();
+  });
+  document.getElementById('template-form')?.addEventListener('submit', (event) => {
+    void handleTemplateSubmit(event);
+  });
+  document.getElementById('template-form')?.addEventListener('input', () => {
+    editorDirty = true;
+    renderEditorPreview();
+  });
+  // ESC on the editor goes through the same guard.
+  document.getElementById('template-dialog')?.addEventListener('cancel', (event) => {
+    if (editorDirty) {
+      event.preventDefault();
+      void requestCloseEditor();
+    }
+  });
+
+  // ============ Compose ============
+
+  let selectedInquiry: Inquiry | null = null;
+
+  /**
+   * Review F2: contents last written to History. While the form still
+   * holds exactly those contents, Save stays disabled - a second click
+   * would only record an identical duplicate. Cleared automatically as
+   * soon as any field differs.
+   */
+  let savedSnapshot: string | null = null;
+
+  function composeSnapshot(): string {
+    if (!composeForm) return '';
+    return JSON.stringify([
+      formValue(composeForm, 'inquiry'),
+      formValue(composeForm, 'recipientEmail'),
+      formValue(composeForm, 'subject'),
+      formValue(composeForm, 'body'),
+    ]);
+  }
+
+  function populateInquiryDatalist(): void {
+    if (!inquiryList) return;
+    clear(inquiryList);
+    for (const inquiry of inquiries) {
+      inquiryList.appendChild(
+        el('option', {
+          value: inquiry.id,
+          label: `${inquiry.fullName} · ${inquiry.email}`,
+        }),
+      );
+    }
+  }
+
+  function populateTemplateSelect(): void {
+    if (!composeTemplate) return;
+    const current = composeTemplate.value;
+    clear(composeTemplate);
+    composeTemplate.appendChild(el('option', { value: '' }, ['No template (write from scratch)']));
+    for (const template of templates) {
+      composeTemplate.appendChild(
+        el('option', { value: template.id }, [`${template.name} (${TEMPLATE_CATEGORY_LABELS[template.category] ?? template.category})`]),
+      );
+    }
+    composeTemplate.value = current;
+  }
+
+  function populateHistoryInquiryFilter(): void {
+    if (!histInquiry) return;
+    const current = histInquiry.value;
+    clear(histInquiry);
+    histInquiry.appendChild(el('option', { value: 'all' }, ['All inquiries']));
+    for (const inquiry of inquiries) {
+      histInquiry.appendChild(
+        el('option', { value: inquiry.id }, [`${inquiry.id} — ${inquiry.fullName}`]),
+      );
+    }
+    histInquiry.value = current !== '' && current !== 'all' && inquiryById(current) ? current : 'all';
+  }
+
+  function populatePreviewInquirySelect(): void {
+    const select = document.getElementById('preview-inquiry') as HTMLSelectElement | null;
+    if (!select) return;
+    clear(select);
+    select.appendChild(el('option', { value: '' }, ['Sample values']));
+    for (const inquiry of inquiries) {
+      select.appendChild(
+        el('option', { value: inquiry.id }, [`${inquiry.id} — ${inquiry.fullName}`]),
+      );
+    }
+  }
+
+  /** Accepts a full id or a datalist label like "INQ-... · Name · email". */
+  function resolveInquiryInput(raw: string): Inquiry | null {
+    const value = raw.trim();
+    if (value === '') return null;
+    const direct = inquiryById(value);
+    if (direct) return direct;
+    const prefix = value.split(/[—·]/)[0]?.trim() ?? '';
+    return inquiryById(prefix) ?? null;
+  }
+
+  function currentValues(): { values: TemplateValues; sample: boolean } {
+    if (selectedInquiry) return { values: valuesFromInquiry(selectedInquiry), sample: false };
+    return { values: SAMPLE_VALUES, sample: true };
+  }
+
+  function renderComposePreview(): void {
+    if (!composeForm) return;
+    const subjectRaw = formValue(composeForm, 'subject');
+    const bodyRaw = formValue(composeForm, 'body');
+    const { values, sample } = currentValues();
+
+    setText(
+      'compose-preview-subject',
+      subjectRaw.trim() === '' ? 'Subject preview…' : renderTemplate(subjectRaw, values),
+    );
+    setText(
+      'compose-preview-body',
+      bodyRaw.trim() === '' ? 'Message preview…' : renderTemplate(bodyRaw, values),
+    );
+    setText('preview-context', sample ? 'sample values' : selectedInquiry?.id ?? 'sample values');
+
+    const missing = [
+      ...new Set([
+        ...missingPlaceholders(subjectRaw, values),
+        ...missingPlaceholders(bodyRaw, values),
+      ]),
+    ];
+    renderMissing('compose-missing', 'compose-missing-list', missing);
+  }
+
+  /** Save stays disabled (with a reason) until an inquiry is linked. */
+  function updateComposeState(): void {
+    if (!composeSave || !composeHint) return;
+    // Review F2: once the form no longer matches the last saved message,
+    // the duplicate guard no longer applies (any edit reopens Save).
+    if (savedSnapshot !== null && composeSnapshot() !== savedSnapshot) {
+      savedSnapshot = null;
+    }
+    if (!selectedInquiry) {
+      composeSave.disabled = true;
+      composeHint.textContent = 'Choose an inquiry first — every saved email must be linked to one.';
+      return;
+    }
+    if (savedSnapshot !== null) {
+      composeSave.disabled = true;
+      composeHint.textContent =
+        'This message is already in History. Change it to save again — saving it unchanged would record a duplicate.';
+      return;
+    }
+    composeSave.disabled = false;
+    composeHint.textContent = 'Saved as queued — not sent.';
+  }
+
+  function selectComposeInquiry(inquiry: Inquiry | null, options: { refillRecipient?: boolean } = {}): void {
+    const previous = selectedInquiry;
+    selectedInquiry = inquiry;
+    if (composeForm && inquiry && options.refillRecipient !== false) {
+      const recipient = formValue(composeForm, 'recipientEmail');
+      const previousEmail = previous?.email ?? '';
+      if (recipient === '' || recipient === previousEmail) {
+        setFormValue(composeForm, 'recipientEmail', inquiry.email);
+      }
+    }
+    updateComposeState();
+    renderComposePreview();
+  }
+
+  composeInquiry?.addEventListener('change', () => {
+    selectComposeInquiry(resolveInquiryInput(composeInquiry.value));
+  });
+  composeInquiry?.addEventListener('input', () => {
+    const inquiry = resolveInquiryInput(composeInquiry.value);
+    if (inquiry !== selectedInquiry) selectComposeInquiry(inquiry);
+  });
+
+  composeTemplate?.addEventListener('change', () => {
+    if (!composeForm) return;
+    const template = templates.find((item) => item.id === composeTemplate.value);
+    if (!template) {
+      renderComposePreview();
+      return;
+    }
+    // Fill subject/body with placeholders resolved for the linked inquiry
+    // (raw tokens stay visible when no inquiry is linked yet).
+    const { values } = currentValues();
+    setFormValue(composeForm, 'subject', renderTemplate(template.subject, values));
+    setFormValue(composeForm, 'body', renderTemplate(template.body, values));
+    // Review F2: applying a template is new content - reopen Save.
+    updateComposeState();
+    renderComposePreview();
+  });
+
+  composeForm?.addEventListener('input', () => {
+    // Review F2: any edit reopens Save (updateComposeState clears the
+    // duplicate guard as soon as the form differs from the saved copy).
+    updateComposeState();
+    renderComposePreview();
+  });
+
+  document.getElementById('compose-clear')?.addEventListener('click', () => {
+    if (!composeForm) return;
+    composeForm.reset();
+    if (composeInquiry) composeInquiry.value = '';
+    selectComposeInquiry(null);
+    clearFieldErrors(composeForm);
+    renderComposePreview();
+  });
+
+  async function handleComposeSubmit(event: Event): Promise<void> {
+    event.preventDefault();
+    if (!composeForm) return;
+    clearFieldErrors(composeForm);
+
+    // Review F2: ignore repeat submits of content already in History
+    // (covers Enter-key submission as well as a stray second click).
+    if (savedSnapshot !== null && composeSnapshot() === savedSnapshot) {
+      updateComposeState();
+      return;
+    }
+
+    if (!selectedInquiry) {
+      setFieldError(composeForm, 'inquiry', 'Link this email to an inquiry before saving.');
+      focusFirstError(composeForm);
+      return;
+    }
+
+    const input = {
+      recipientEmail: formValue(composeForm, 'recipientEmail').trim(),
+      subject: formValue(composeForm, 'subject').trim(),
+      body: formValue(composeForm, 'body'),
+    };
+    const issues = validateCommunication(input);
+    for (const issue of issues) setFieldError(composeForm, issue.field, issue.message);
+    if (issues.length > 0) {
+      focusFirstError(composeForm);
+      return;
+    }
+
+    // Review F2: remember exactly what is being written to History.
+    const snapshot = composeSnapshot();
+    if (composeSave) composeSave.disabled = true;
+    try {
+      const templateId =
+        composeTemplate && composeTemplate.value !== '' ? composeTemplate.value : null;
+      await recordCommunication({
+        inquiryId: selectedInquiry.id,
+        customerId: selectedInquiry.customerId,
+        channel: 'email',
+        direction: 'outbound',
+        recipientEmail: input.recipientEmail,
+        subject: input.subject,
+        body: input.body,
+        templateId,
+      });
+      // The mutation invalidated the cache - reload before re-rendering.
+      await loadCollections(['communications']);
+      communications = crmStore.get().communications ?? communications;
+      // Review F2: these exact contents are in History now - Save stays
+      // disabled until the form changes (updateComposeState in finally).
+      savedSnapshot = snapshot;
+      showToast('Saved to history — not sent.', 'success');
+      // Show the record where the user can see it land.
+      selectTab('history');
+      renderHistory();
+    } catch (error) {
+      showToast(
+        `Could not save: ${error instanceof Error ? error.message : String(error)}`,
+        'error',
+      );
+    } finally {
+      updateComposeState();
+    }
+  }
+
+  composeForm?.addEventListener('submit', (event) => {
+    void handleComposeSubmit(event);
+  });
+
+  /** Deep link: /emails/?compose=INQ-... opens Compose prefilled. */
+  function applyComposeDeepLink(): void {
+    const params = new URLSearchParams(window.location.search);
+    const composeId = params.get('compose');
+    if (composeId === null || composeId === '') return;
+
+    const inquiry = inquiryById(composeId);
+    if (inquiry && composeInquiry) {
+      composeInquiry.value = inquiry.id;
+      selectComposeInquiry(inquiry);
+      if (composeForm) {
+        setFormValue(composeForm, 'subject', `Re: ${inquiry.projectType} inquiry ${inquiry.id}`);
+        setFormValue(
+          composeForm,
+          'body',
+          `Hello ${inquiry.fullName.split(' ')[0] ?? inquiry.fullName},\n\nThank you for your inquiry about ${inquiry.projectType.toLowerCase()}.\n\n[Draft reply — this message is never sent by the CRM.]\n\nBest regards,\nPersianBearStudio`,
+        );
+      }
+      renderComposePreview();
+    } else if (composeInquiry) {
+      composeInquiry.value = composeId;
+      showToast(`Inquiry ${composeId} was not found.`, 'error');
+      updateComposeState();
+    }
+    selectTab('compose', { syncUrl: false });
+    // Strip the deep-link param so a refresh does not re-prefill edited text.
+    const next = new URLSearchParams(window.location.search);
+    next.delete('compose');
+    next.set('tab', 'compose');
+    window.history.replaceState(null, '', `${window.location.pathname}?${next.toString()}`);
+    composeInquiry?.focus();
+  }
+
+  // ============ History ============
+
+  let historyFilter = { search: '', channel: 'all', inquiry: 'all' };
+
+  function filteredCommunications(): Communication[] {
+    const query = historyFilter.search.trim().toLowerCase();
+    return communications.filter((communication) => {
+      if (historyFilter.channel !== 'all' && communication.channel !== historyFilter.channel) {
+        return false;
+      }
+      if (historyFilter.inquiry !== 'all' && communication.inquiryId !== historyFilter.inquiry) {
+        return false;
+      }
+      if (query === '') return true;
+      return (
+        communication.recipientEmail.toLowerCase().includes(query) ||
+        communication.subject.toLowerCase().includes(query)
+      );
+    });
+  }
+
+  function renderHistory(): void {
+    if (!histRows || !histWrap || !histEmpty || !histSummary) return;
+
+    const items = filteredCommunications();
+    clear(histRows);
+
+    if (communications.length === 0) {
+      histSummary.textContent = 'No communications recorded yet.';
+      setText('hist-empty-title', 'No communications yet');
+      setText('hist-empty-text', 'Emails saved from the Compose tab appear here.');
+      histWrap.hidden = true;
+      histEmpty.hidden = false;
+      return;
+    }
+    if (items.length === 0) {
+      histSummary.textContent = 'No communications match your filters.';
+      setText('hist-empty-title', 'No communications match your filters');
+      setText('hist-empty-text', 'Adjust the search, channel or inquiry filter to see more records.');
+      histWrap.hidden = true;
+      histEmpty.hidden = false;
+      return;
+    }
+
+    // Newest first.
+    const sorted = [...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    histSummary.textContent = `Showing ${sorted.length} of ${communications.length} communication${
+      communications.length === 1 ? '' : 's'
+    } — nothing here was actually delivered.`;
+    histWrap.hidden = false;
+    histEmpty.hidden = true;
+
+    for (const communication of sorted) {
+      const inquiry = inquiryById(communication.inquiryId);
+      histRows.appendChild(
+        el('tr', {}, [
+          el('td', { 'data-label': 'Date' }, [formatDateTime(communication.createdAt)]),
+          el('td', { 'data-label': 'Channel' }, [
+            el('span', { class: 'hist-subject' }, [
+              el('strong', {}, [CHANNEL_LABELS[communication.channel]]),
+              el('span', { class: 'hist-direction' }, [communication.direction]),
+            ]),
+          ]),
+          el('td', { 'data-label': 'Recipient' }, [communication.recipientEmail]),
+          el('td', { 'data-label': 'Subject / preview' }, [
+            el('span', { class: 'hist-subject' }, [
+              el('strong', {}, [communication.subject]),
+              el('span', { class: 'hist-preview' }, [communication.body]),
+            ]),
+          ]),
+          el('td', { 'data-label': 'Status' }, [
+            el('span', { class: `comm-status-pill s-${communication.status}` }, [
+              communicationStatusText(communication),
+            ]),
+          ]),
+          el('td', { 'data-label': 'Inquiry' }, [
+            inquiry
+              ? el('a', { class: 'hist-inquiry-link', href: `/inquiries/view/?id=${encodeURIComponent(inquiry.id)}` }, [inquiry.id])
+              : el('span', { class: 'muted text-sm' }, ['—']),
+          ]),
+        ]),
+      );
+    }
+  }
+
+  histSearch?.addEventListener('input', () => {
+    historyFilter.search = histSearch.value;
+    renderHistory();
+  });
+  histChannel?.addEventListener('change', () => {
+    historyFilter.channel = histChannel.value as CommunicationChannel | 'all';
+    renderHistory();
+  });
+  histInquiry?.addEventListener('change', () => {
+    historyFilter.inquiry = histInquiry.value;
+    renderHistory();
+  });
+
+  function resetHistoryFilters(): void {
+    historyFilter = { search: '', channel: 'all', inquiry: 'all' };
+    if (histSearch) histSearch.value = '';
+    if (histChannel) histChannel.value = 'all';
+    if (histInquiry) histInquiry.value = 'all';
+    renderHistory();
+  }
+
+  document.getElementById('hist-reset')?.addEventListener('click', resetHistoryFilters);
+  document.getElementById('hist-empty-reset')?.addEventListener('click', resetHistoryFilters);
+
+  // ============ Boot ============
+
+  async function boot(): Promise<void> {
+    // Honour the tab/deep-link params up front so the right panel is
+    // visible while data loads.
+    const params = new URLSearchParams(window.location.search);
+    const requestedTab = params.get('tab');
+    if (requestedTab === 'compose' || requestedTab === 'history' || requestedTab === 'templates') {
+      selectTab(requestedTab as TabName, { syncUrl: false });
+    }
+
+    try {
+      if (crmStore.get().templates === null || crmStore.get().communications === null || crmStore.get().inquiries === null) {
+        await loadCollections(['inquiries', 'templates', 'communications']);
+      }
+      const state = crmStore.get();
+      if (!state.templates || !state.inquiries || !state.communications) {
+        throw new Error(state.lastError ?? 'no records returned');
+      }
+      inquiries = state.inquiries;
+      templates = state.templates;
+      communications = state.communications;
+
+      populateInquiryDatalist();
+      populateTemplateSelect();
+      populateHistoryInquiryFilter();
+      populatePreviewInquirySelect();
+      renderTemplateList();
+      renderHistory();
+      renderComposePreview();
+      updateComposeState();
+      applyComposeDeepLink();
+
+      if (!params.get('tab') && !params.get('compose')) selectTab('templates', { syncUrl: false });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (tplSummary) tplSummary.textContent = `Could not load templates: ${message}`;
+      if (histSummary) histSummary.textContent = `Could not load communications: ${message}`;
+      if (tplRows) clear(tplRows);
+      if (histRows) clear(histRows);
+      if (tplWrap) tplWrap.hidden = true;
+      if (histWrap) histWrap.hidden = true;
+      if (tplEmpty) tplEmpty.hidden = false;
+      if (histEmpty) histEmpty.hidden = false;
+      showToast(`Could not load email data: ${message}`, 'error');
+    }
+  }
+
+  void boot();
+</script>

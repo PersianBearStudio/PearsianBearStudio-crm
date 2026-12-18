@@ -1,0 +1,73 @@
+---
+/**
+ * App-shell warning shown when a data load failed (reviews N1 + N4):
+ * visibility follows `crmStore.lastError`, which the repository sets when
+ * a `/api/*` call throws - never a hardcoded flag. The message text comes
+ * from the typed `CrmError` the client library raises, so it is already
+ * user-facing wording (no stack traces, no tokens, no emails).
+ */
+---
+
+<div class="storage-banner" id="storage-banner" role="alert" hidden>
+  <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+    <path
+      d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.7"
+      stroke-linecap="round"
+      stroke-linejoin="round"></path>
+  </svg>
+  <span>
+    <strong>Some data could not be loaded from the server.</strong>
+    <span id="storage-banner-detail"></span>
+  </span>
+</div>
+
+<style>
+  .storage-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    border: 1px solid var(--warning-border, var(--border));
+    border-left: 3px solid var(--warning);
+    border-radius: var(--radius-md, 10px);
+    background: var(--warning-soft, var(--surface-2));
+    color: var(--text);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .storage-banner[hidden] {
+    display: none;
+  }
+
+  .storage-banner svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+    color: var(--warning);
+  }
+
+  .storage-banner strong {
+    display: block;
+    margin-bottom: 2px;
+  }
+</style>
+
+<script>
+  import { crmStore } from '../../state/crm-store';
+
+  function syncBanner(): void {
+    const banner = document.getElementById('storage-banner');
+    const detail = document.getElementById('storage-banner-detail');
+    if (!banner || !detail) return;
+    const error = crmStore.get().lastError;
+    detail.textContent = error ? ` ${error}` : '';
+    banner.hidden = error === null;
+  }
+
+  crmStore.subscribe(syncBanner);
+  syncBanner();
+</script>

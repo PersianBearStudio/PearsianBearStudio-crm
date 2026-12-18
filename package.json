@@ -1,0 +1,31 @@
+{
+  "name": "persianbear-crm",
+  "type": "module",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "typecheck": "astro check",
+    "test": "node --test",
+    "test:db": "node scripts/db-check.mjs",
+    "check:csp": "node scripts/check-inline-scripts.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.2.5",
+    "astro": "^5.7.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.4",
+    "@electric-sql/pglite": "^0.6.3",
+    "typescript": "^5.8.3",
+    "wrangler": "^4.175.0"
+  },
+  "allowScripts": {
+    "esbuild@0.27.7": true,
+    "esbuild@0.25.12": true,
+    "sharp@0.34.5": true
+  }
+}

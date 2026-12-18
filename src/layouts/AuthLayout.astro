@@ -1,0 +1,49 @@
+---
+import '@fontsource-variable/manrope';
+import '../styles/base.css';
+import '../styles/utilities.css';
+import ToastHost from '../components/ui/ToastHost.astro';
+
+interface Props {
+  title: string;
+}
+
+const { title } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="generator" content={Astro.generator} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{title} · PersianBearStudio CRM</title>
+    <script is:inline src="/theme-init.js"></script>
+  </head>
+  <body class="auth-body">
+    <main class="auth-main" id="main-content">
+      <slot />
+    </main>
+    <ToastHost />
+  </body>
+</html>
+
+<style is:global>
+  .auth-body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: var(--space-6);
+    background:
+      radial-gradient(1200px 600px at 80% -10%, rgba(240, 120, 53, 0.08), transparent 60%),
+      var(--bg-canvas);
+  }
+
+  .auth-main {
+    width: 100%;
+    max-width: 420px;
+  }
+</style>

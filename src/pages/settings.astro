@@ -1,0 +1,749 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Field from '../components/ui/Field.astro';
+import pkg from '../../package.json';
+
+// Static descriptions for the integration cards. The status badge and
+// note are filled from the settings record at runtime, and that record is
+// built by the Worker from a live probe of the database - never from
+// anything typed in here (review note 3).
+const integrations = [
+  {
+    key: 'supabase',
+    name: 'Supabase',
+    what: 'Real database and authentication behind the CRM Worker.',
+    reason: 'Status comes from a live probe of the database on every settings read.',
+  },
+  {
+    key: 'gmail',
+    name: 'Gmail',
+    what: 'Sends the composed emails through the Gmail API.',
+    reason: 'Needs OAuth credentials and an approved sending domain — not connected yet.',
+  },
+  {
+    key: 'telegram',
+    name: 'Telegram',
+    what: 'Pushes new-inquiry alerts to a Telegram chat.',
+    reason: 'Needs a bot token and chat id — not connected yet.',
+  },
+  {
+    key: 'websiteApi',
+    name: 'Website Inquiry API',
+    what: 'Keeps inquiries in step with the public PersianBearStudio website.',
+    reason: 'Installed by the website sync migration; the badge reports its real state.',
+  },
+] as const;
+---
+
+<BaseLayout title="Settings" active="settings">
+  <div class="settings-grid">
+    <!-- ============ General ============ -->
+    <section class="card" aria-labelledby="s-general">
+      <h2 class="card-title" id="s-general">General</h2>
+      <p class="muted text-sm section-hint">
+        Studio identity: the name drives the shell brand; the rest is stored with your settings
+        in Supabase.
+      </p>
+      <form id="general-form" class="settings-form" novalidate>
+        <Field label="Studio name" name="studioName" required />
+        <Field label="Contact email" name="contactEmail" type="email" required />
+        <div class="field">
+          <label class="field-label" for="f-timezone">Time zone</label>
+          <select class="select" id="f-timezone" name="timezone"></select>
+          <p class="field-hint" id="timezone-hint">
+            Saved for the future scheduler; dates currently show your browser local time.
+          </p>
+        </div>
+        <div class="field">
+          <label class="field-label" for="f-dateformat">Date format</label>
+          <select class="select" id="f-dateformat" name="dateFormat">
+            <option value="DD.MM.YYYY">DD.MM.YYYY (31.12.2026)</option>
+            <option value="YYYY-MM-DD">YYYY-MM-DD (2026-12-31)</option>
+            <option value="MM/DD/YYYY">MM/DD/YYYY (12/31/2026)</option>
+            <option value="DD/MM/YYYY">DD/MM/YYYY (31/12/2026)</option>
+            <option value="D MMM YYYY">D MMM YYYY (31 Dec 2026)</option>
+          </select>
+          <p class="field-hint" id="dateformat-preview">Example: 31.12.2026</p>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit" id="general-save">Save general settings</button>
+          <span class="muted text-sm" id="general-status" role="status"></span>
+        </div>
+      </form>
+    </section>
+
+    <!-- ============ Appearance ============ -->
+    <section class="card" aria-labelledby="s-appearance">
+      <h2 class="card-title" id="s-appearance">Appearance</h2>
+      <p class="muted text-sm section-hint">
+        Applies immediately and is stored with the settings record — the same preference the header
+        theme toggle uses, so the two can never disagree.
+      </p>
+
+      <fieldset class="choice-group">
+        <legend class="field-label">Theme</legend>
+        <div class="radio-grid" id="theme-choices">
+          <label class="radio-card">
+            <input type="radio" name="theme" value="dark" />
+            <span>Dark</span>
+          </label>
+          <label class="radio-card">
+            <input type="radio" name="theme" value="light" />
+            <span>Light</span>
+          </label>
+          <label class="radio-card">
+            <input type="radio" name="theme" value="system" />
+            <span>System</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset class="choice-group">
+        <legend class="field-label">Density</legend>
+        <div class="radio-grid" id="density-choices">
+          <label class="radio-card">
+            <input type="radio" name="density" value="comfortable" />
+            <span>Comfortable</span>
+          </label>
+          <label class="radio-card">
+            <input type="radio" name="density" value="compact" />
+            <span>Compact</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <p class="muted text-sm" id="appearance-status" role="status"></p>
+    </section>
+
+    <!-- ============ Account ============ -->
+    <section class="card" aria-labelledby="s-account">
+      <h2 class="card-title" id="s-account">Account</h2>
+      <dl class="account-list">
+        <div>
+          <dt>Name</dt>
+          <dd id="account-name">…</dd>
+        </div>
+        <div>
+          <dt>Email</dt>
+          <dd id="account-email">…</dd>
+        </div>
+        <div>
+          <dt>Role</dt>
+          <dd id="account-role">…</dd>
+        </div>
+      </dl>
+      <div class="honesty-note">
+        This is the profile the Worker verified at sign-in, stored in <code>admin_profiles</code>.
+        Sign out revokes the refresh token on the server, not just in this tab.
+      </div>
+      <div class="form-actions">
+        <button class="btn" type="button" id="settings-sign-out">Sign out</button>
+      </div>
+    </section>
+
+    <!-- ============ Notifications ============ -->
+    <section class="card" aria-labelledby="s-notifications">
+      <h2 class="card-title" id="s-notifications">Notifications</h2>
+      <form id="notifications-form" class="settings-form" novalidate>
+        <label class="check-row">
+          <input type="checkbox" name="emailOnNewInquiry" />
+          <span>Email me when a new inquiry arrives</span>
+        </label>
+        <label class="check-row">
+          <input type="checkbox" name="dailyDigest" />
+          <span>Daily digest of CRM activity</span>
+        </label>
+        <label class="check-row">
+          <input type="checkbox" name="telegramAlerts" />
+          <span>Telegram alerts for new inquiries</span>
+        </label>
+        <div class="honesty-note">
+          Stored with your settings in Supabase. Nothing is actually sent yet — the Gmail and
+          Telegram backends are not connected (see Integrations below).
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit" id="notifications-save">
+            Save notification preferences
+          </button>
+          <span class="muted text-sm" id="notifications-status" role="status"></span>
+        </div>
+      </form>
+    </section>
+
+    <!-- ============ Application information ============ -->
+    <section class="card span-full" aria-labelledby="s-appinfo">
+      <h2 class="card-title" id="s-appinfo">Application information</h2>
+      <dl class="info-grid">
+        <div>
+          <dt>Application</dt>
+          <dd>PersianBearStudio CRM</dd>
+        </div>
+        <div>
+          <dt>Version</dt>
+          <dd>{pkg.version}</dd>
+        </div>
+        <div>
+          <dt>Build mode</dt>
+          <dd id="info-build-mode">{import.meta.env.DEV ? 'Development' : 'Production'}</dd>
+        </div>
+        <div>
+          <dt>Storage mode</dt>
+          <dd>Supabase (PostgreSQL) through the CRM Worker API</dd>
+        </div>
+        <div>
+          <dt>Studio contact email</dt>
+          <dd id="info-contact-email">…</dd>
+        </div>
+        <div>
+          <dt>Inquiries</dt>
+          <dd id="count-inquiries">…</dd>
+        </div>
+        <div>
+          <dt>Customers</dt>
+          <dd id="count-customers">…</dd>
+        </div>
+        <div>
+          <dt>Templates</dt>
+          <dd id="count-templates">…</dd>
+        </div>
+        <div>
+          <dt>Communications</dt>
+          <dd id="count-communications">…</dd>
+        </div>
+      </dl>
+    </section>
+
+    <!-- ============ Integrations ============ -->
+    <section class="card span-full" aria-labelledby="s-integrations">
+      <h2 class="card-title" id="s-integrations">Integrations</h2>
+      <p class="muted text-sm section-hint">
+        Status is probed live when the settings are read: Supabase reports whether this deployment
+        is connected to a project, the website API reports the sync state recorded by the database,
+        and the channels with no credentials configured stay “Not connected”.
+      </p>
+      <ul class="integration-list">
+        {
+          integrations.map((integration) => (
+            <li class="integration-row">
+              <div class="integration-main">
+                <span class="integration-name">{integration.name}</span>
+                <span class="int-status" id={`int-status-${integration.key}`}>Not connected</span>
+              </div>
+              <p class="muted text-sm integration-what">{integration.what}</p>
+              <p class="muted text-sm integration-note" id={`int-note-${integration.key}`}>
+                Not connected in this phase.
+              </p>
+              <div class="integration-action">
+                <button class="btn" type="button" disabled aria-disabled="true" title={integration.reason}>
+                  Connect
+                </button>
+                <span class="muted text-sm">Disabled: {integration.reason}</span>
+              </div>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+  </div>
+</BaseLayout>
+
+<style is:global>
+  .settings-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+    gap: var(--space-4);
+    align-items: start;
+  }
+
+  .settings-grid .span-full {
+    grid-column: 1 / -1;
+  }
+
+  .section-hint {
+    margin: var(--space-2) 0 var(--space-4);
+  }
+
+  .settings-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  .form-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+  }
+
+  /* Appearance choice cards */
+  .choice-group {
+    border: none;
+    padding: 0;
+    margin: 0 0 var(--space-4);
+  }
+
+  .choice-group legend {
+    padding: 0;
+    margin-bottom: var(--space-2);
+  }
+
+  .radio-grid {
+    display: flex;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+  }
+
+  .radio-card {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0.45rem 0.8rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface-2);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .radio-card:hover {
+    border-color: var(--border-strong);
+  }
+
+  .radio-card:has(input:checked) {
+    border-color: var(--accent-border);
+    background: var(--accent-soft);
+    color: var(--accent-text);
+  }
+
+  .radio-card input {
+    accent-color: var(--accent);
+  }
+
+  /* Account */
+  .account-list {
+    display: grid;
+    gap: var(--space-3);
+    margin: var(--space-3) 0 var(--space-4);
+  }
+
+  .account-list dt,
+  .info-grid dt {
+    font-size: var(--text-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    font-weight: 700;
+    margin-bottom: 2px;
+  }
+
+  .account-list dd,
+  .info-grid dd {
+    margin: 0;
+    font-size: var(--text-sm);
+    overflow-wrap: anywhere;
+  }
+
+  .honesty-note {
+    font-size: var(--text-sm);
+    color: var(--text-secondary);
+    background: var(--bg-surface-2);
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-sm);
+    padding: var(--space-3);
+    line-height: var(--leading-normal);
+  }
+
+  /* Notifications */
+  .check-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    font-size: var(--text-sm);
+    cursor: pointer;
+  }
+
+  .check-row input {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--accent);
+    flex-shrink: 0;
+  }
+
+  /* App info */
+  .info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: var(--space-4);
+    margin: var(--space-3) 0 var(--space-4);
+  }
+
+  .restore-hint {
+    margin-top: var(--space-3);
+  }
+
+  /* Integrations */
+  .integration-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .integration-row {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: var(--space-3) var(--space-4);
+    background: var(--bg-surface-2);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .integration-main {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+  }
+
+  .integration-name {
+    font-weight: 700;
+    font-size: var(--text-sm);
+  }
+
+  .int-status {
+    font-size: var(--text-xs);
+    font-weight: 700;
+    color: var(--text-secondary);
+    background: var(--status-closed-soft);
+    border-radius: var(--radius-full);
+    padding: 0.1rem 0.6rem;
+  }
+
+  .integration-action {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+    margin-top: var(--space-1);
+  }
+
+  .integration-action .btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .integration-action .muted {
+    font-size: var(--text-xs);
+  }
+</style>
+
+<script>
+  import { crmStore, fetchSettings, loadCollections } from '../state/crm-store';
+  import { saveSettings } from '../state/actions';
+  import { loadSession, sessionUser, signOutUser } from '../state/session';
+  import { setDensityPreference, setThemePreference, storedDensity, storedTheme } from '../scripts/theme';
+  import { emailIssue, requiredIssue } from '../lib/record-validation';
+  import { formatDate, type DateFormatPattern } from '../lib/format';
+  import { showToast } from '../scripts/ui/toast';
+  import { clearFieldErrors, focusFirstError, setFieldError } from '../scripts/ui/form-errors';
+  import type { CRMSettings, DensityPreference, ThemePreference } from '../types/models';
+
+  const generalForm = document.getElementById('general-form') as HTMLFormElement | null;
+  const notificationsForm = document.getElementById('notifications-form') as HTMLFormElement | null;
+  const timezoneSelect = document.getElementById('f-timezone') as HTMLSelectElement | null;
+  const dateSelect = document.getElementById('f-dateformat') as HTMLSelectElement | null;
+
+  const TIMEZONES = [
+    'Europe/Warsaw',
+    'Europe/Berlin',
+    'Europe/London',
+    'UTC',
+    'Asia/Tehran',
+    'Asia/Tokyo',
+    'America/New_York',
+    'America/Los_Angeles',
+  ];
+
+  let settings: CRMSettings | null = null;
+
+  function setText(id: string, text: string): void {
+    const node = document.getElementById(id);
+    if (node) node.textContent = text;
+  }
+
+  function formValue(form: HTMLFormElement, name: string): string {
+    const control = form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement | null;
+    return control ? control.value : '';
+  }
+
+  // --- Fill functions ---
+
+  function fillGeneral(): void {
+    if (!generalForm || !settings) return;
+    const set = (name: string, value: string): void => {
+      const control = generalForm.elements.namedItem(name) as HTMLInputElement | null;
+      if (control) control.value = value;
+    };
+    set('studioName', settings.general.studioName);
+    set('contactEmail', settings.general.contactEmail);
+
+    if (timezoneSelect) {
+      const zones = [...TIMEZONES];
+      if (!zones.includes(settings.general.timezone)) zones.unshift(settings.general.timezone);
+      timezoneSelect.replaceChildren();
+      for (const zone of zones) {
+        const option = document.createElement('option');
+        option.value = zone;
+        option.textContent = zone;
+        timezoneSelect.appendChild(option);
+      }
+      timezoneSelect.value = settings.general.timezone;
+    }
+    if (dateSelect) {
+      dateSelect.value = settings.general.dateFormat;
+      updateDatePreview();
+    }
+    // Review F1: surface the contact email somewhere real (Application
+    // information) so it is not a dead setting.
+    setText('info-contact-email', settings.general.contactEmail);
+  }
+
+  /** Review F1: shows what the selected date pattern renders (before save). */
+  function updateDatePreview(): void {
+    const node = document.getElementById('dateformat-preview');
+    if (!node || !dateSelect) return;
+    const pattern = dateSelect.value as DateFormatPattern;
+    // Fixed noon sample so the calendar date is stable in every time zone.
+    node.textContent = `Example: ${formatDate('2026-12-31T12:00:00', pattern)}`;
+  }
+
+  dateSelect?.addEventListener('change', () => {
+    updateDatePreview();
+  });
+
+  function fillAppearance(): void {
+    // The stored preference is what theme-init.js already applied to
+    // <html>; storage key and settings record are kept in sync (R4).
+    const theme = storedTheme();
+    const density = storedDensity();
+    const themeInput = document.querySelector<HTMLInputElement>(`input[name="theme"][value="${theme}"]`);
+    const densityInput = document.querySelector<HTMLInputElement>(
+      `input[name="density"][value="${density}"]`,
+    );
+    if (themeInput) themeInput.checked = true;
+    if (densityInput) densityInput.checked = true;
+  }
+
+  function fillNotifications(): void {
+    if (!notificationsForm || !settings) return;
+    const set = (name: string, checked: boolean): void => {
+      const control = notificationsForm.elements.namedItem(name) as HTMLInputElement | null;
+      if (control) control.checked = checked;
+    };
+    set('emailOnNewInquiry', settings.notifications.emailOnNewInquiry);
+    set('dailyDigest', settings.notifications.dailyDigest);
+    set('telegramAlerts', settings.notifications.telegramAlerts);
+  }
+
+  function fillIntegrations(): void {
+    if (!settings) return;
+    const entries: [keyof CRMSettings['integrations'], string][] = [
+      ['supabase', 'int-status-supabase'],
+      ['gmail', 'int-status-gmail'],
+      ['telegram', 'int-status-telegram'],
+      ['websiteApi', 'int-status-websiteApi'],
+    ];
+    for (const [key, statusId] of entries) {
+      const config = settings.integrations[key];
+      const status = document.getElementById(statusId);
+      if (status) {
+        status.textContent =
+          config.status === 'connected'
+            ? 'Connected'
+            : config.status === 'connecting'
+              ? 'Connecting…'
+              : 'Not connected';
+      }
+      const note = document.getElementById(`int-note-${key}`);
+      if (note) note.textContent = config.note;
+    }
+  }
+
+  function fillCounts(): void {
+    const state = crmStore.get();
+    setText('count-inquiries', state.inquiries ? String(state.inquiries.length) : '—');
+    setText('count-customers', state.customers ? String(state.customers.length) : '—');
+    setText('count-templates', state.templates ? String(state.templates.length) : '—');
+    setText('count-communications', state.communications ? String(state.communications.length) : '—');
+  }
+
+  async function fillAccount(): Promise<void> {
+    try {
+      const session = await loadSession();
+      const user = sessionUser(session);
+      if (!user) return;
+      setText('account-name', user.name);
+      setText('account-email', user.email);
+      setText(
+        'account-role',
+        user.role === 'owner' ? 'Owner' : user.role === 'admin' ? 'Admin' : 'Viewer',
+      );
+    } catch {
+      /* the placeholders stay until a session resolves; no identity is baked into the HTML */
+    }
+  }
+
+  // --- General save ---
+
+  generalForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!settings) return;
+    clearFieldErrors(generalForm);
+
+    const studioName = formValue(generalForm, 'studioName').trim();
+    const contactEmail = formValue(generalForm, 'contactEmail').trim();
+    const issues = [
+      requiredIssue(studioName, 'studioName', 'Studio name'),
+      emailIssue(contactEmail, 'contactEmail'),
+    ].filter((issue): issue is NonNullable<typeof issue> => issue !== null);
+    for (const issue of issues) setFieldError(generalForm, issue.field, issue.message);
+    if (issues.length > 0) {
+      focusFirstError(generalForm);
+      return;
+    }
+
+    const button = document.getElementById('general-save') as HTMLButtonElement | null;
+    if (button) button.disabled = true;
+    setText('general-status', 'Saving…');
+    try {
+      settings = await saveSettings({
+        ...settings,
+        general: {
+          studioName,
+          contactEmail,
+          timezone: formValue(generalForm, 'timezone'),
+          dateFormat: formValue(generalForm, 'dateFormat'),
+        },
+      });
+      // Review F1: say what actually changed - the stored format is now
+      // active for every date in the app (and the shell brand follows the
+      // studio name immediately).
+      setText('general-status', `Saved. Dates now use ${settings.general.dateFormat}.`);
+      showToast('General settings saved.', 'success');
+    } catch (error) {
+      setText('general-status', '');
+      showToast(
+        `Could not save: ${error instanceof Error ? error.message : String(error)}`,
+        'error',
+      );
+    } finally {
+      if (button) button.disabled = false;
+    }
+  });
+
+  // --- Appearance (immediate, R4: storage key + settings record together) ---
+
+  for (const input of document.querySelectorAll<HTMLInputElement>('input[name="theme"]')) {
+    input.addEventListener('change', () => {
+      if (!input.checked) return;
+      void setThemePreference(input.value as ThemePreference).then(() => {
+        setText('appearance-status', 'Theme saved.');
+      });
+    });
+  }
+
+  for (const input of document.querySelectorAll<HTMLInputElement>('input[name="density"]')) {
+    input.addEventListener('change', () => {
+      if (!input.checked) return;
+      void setDensityPreference(input.value as DensityPreference).then(() => {
+        setText('appearance-status', 'Density saved.');
+      });
+    });
+  }
+
+  // R4 sync: the header theme toggle writes the same preference, so the
+  // radios here follow it (the header handler runs first - it is bound by
+  // Header.astro before this page script).
+  document.getElementById('theme-toggle')?.addEventListener('click', () => {
+    window.setTimeout(() => {
+      fillAppearance();
+      setText('appearance-status', 'Theme updated (header toggle).');
+    }, 0);
+  });
+
+  // --- Notifications save ---
+
+  notificationsForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!settings) return;
+    const checked = (name: string): boolean => {
+      const control = notificationsForm.elements.namedItem(name) as HTMLInputElement | null;
+      return control?.checked === true;
+    };
+    const button = document.getElementById('notifications-save') as HTMLButtonElement | null;
+    if (button) button.disabled = true;
+    setText('notifications-status', 'Saving…');
+    try {
+      settings = await saveSettings({
+        ...settings,
+        notifications: {
+          emailOnNewInquiry: checked('emailOnNewInquiry'),
+          dailyDigest: checked('dailyDigest'),
+          telegramAlerts: checked('telegramAlerts'),
+        },
+      });
+      setText('notifications-status', 'Saved.');
+      showToast('Notification preferences saved (nothing is sent).', 'success');
+    } catch (error) {
+      setText('notifications-status', '');
+      showToast(
+        `Could not save: ${error instanceof Error ? error.message : String(error)}`,
+        'error',
+      );
+    } finally {
+      if (button) button.disabled = false;
+    }
+  });
+
+  // --- Sign out ---
+
+  document.getElementById('settings-sign-out')?.addEventListener('click', async () => {
+    const button = document.getElementById('settings-sign-out') as HTMLButtonElement | null;
+    if (button) button.disabled = true;
+    try {
+      await signOutUser();
+    } finally {
+      window.location.assign('/login/');
+    }
+  });
+
+  // --- Boot ---
+
+  async function boot(): Promise<void> {
+    try {
+      settings = crmStore.get().settings ?? (await fetchSettings());
+      if (crmStore.get().inquiries === null) {
+        await loadCollections(['inquiries', 'customers', 'templates', 'communications']);
+      }
+      fillGeneral();
+      fillAppearance();
+      fillNotifications();
+      fillIntegrations();
+      fillCounts();
+    } catch (error) {
+      setText('info-contact-email', '—');
+      showToast(
+        `Could not load settings: ${error instanceof Error ? error.message : String(error)}`,
+        'error',
+      );
+    }
+    void fillAccount();
+  }
+
+  void boot();
+</script>

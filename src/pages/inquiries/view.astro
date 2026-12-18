@@ -1,0 +1,851 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Field from '../../components/ui/Field.astro';
+import { INQUIRY_STATUSES, STATUS_META } from '../../lib/status';
+---
+
+<BaseLayout title="Inquiry" active="inquiries">
+  <!-- Loading skeleton -->
+  <div id="view-loading" aria-label="Loading inquiry">
+    <div class="card skeleton-head">
+      <div class="skeleton" style="height: 1.4rem; width: 14rem"></div>
+      <div class="skeleton" style="height: 0.9rem; width: 22rem; margin-top: 0.6rem"></div>
+    </div>
+    <div class="detail-grid">
+      <div class="card">
+        <div class="skeleton" style="height: 1rem; width: 40%"></div>
+        <div class="skeleton" style="height: 8rem; margin-top: 1rem"></div>
+      </div>
+      <div class="card">
+        <div class="skeleton" style="height: 1rem; width: 60%"></div>
+        <div class="skeleton" style="height: 5rem; margin-top: 1rem"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Friendly not-found state -->
+  <section class="card empty-state" id="not-found" hidden>
+    <h3>Inquiry not found</h3>
+    <p id="not-found-message">That inquiry does not exist.</p>
+    <a class="btn btn-primary" href="/inquiries/">Back to inquiries</a>
+  </section>
+
+  <!-- Loaded detail -->
+  <div id="view-content" hidden>
+    <div class="card detail-head">
+      <div class="head-main">
+        <span class="mono" id="d-id"></span>
+        <h2 class="head-title" id="d-name"></h2>
+        <p class="muted text-sm" id="d-meta"></p>
+      </div>
+      <div class="head-actions">
+        <span id="d-status-pill"></span>
+        <button class="btn" type="button" id="btn-edit">Edit</button>
+        <a class="btn" id="btn-compose" href="/emails/">Compose email…</a>
+        <button class="btn btn-danger" type="button" id="btn-delete">Delete</button>
+      </div>
+    </div>
+
+    <div class="detail-grid">
+      <div class="col-main">
+        <section class="card" aria-labelledby="proj-title">
+          <h3 class="card-title" id="proj-title">Project details</h3>
+          <dl class="fields" id="d-fields"></dl>
+        </section>
+
+        <section class="card" aria-labelledby="notes-title">
+          <h3 class="card-title" id="notes-title">Internal notes</h3>
+          <p class="muted text-sm notes-hint">Visible only to administrators. Saved separately from the edit form.</p>
+          <textarea class="textarea" id="notes-input" rows="5" aria-label="Internal notes"></textarea>
+          <div class="notes-actions">
+            <button class="btn btn-primary" type="button" id="btn-save-notes">Save notes</button>
+            <span class="muted text-sm" id="notes-status" role="status"></span>
+          </div>
+        </section>
+      </div>
+
+      <div class="col-side">
+        <section class="card" aria-labelledby="status-title">
+          <h3 class="card-title" id="status-title">Status</h3>
+          <p class="muted text-sm" id="status-description"></p>
+          <div class="status-controls">
+            <select class="select" id="status-select" aria-label="New status">
+              {
+                INQUIRY_STATUSES.map((status) => (
+                  <option value={status}>{STATUS_META[status].label}</option>
+                ))
+              }
+            </select>
+            <button class="btn btn-primary" type="button" id="btn-update-status">Update status</button>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="cust-title">
+          <h3 class="card-title" id="cust-title">Customer</h3>
+          <div id="customer-card" class="customer-card"></div>
+        </section>
+
+        <section class="card" aria-labelledby="comm-title">
+          <div class="card-head">
+            <h3 class="card-title" id="comm-title">Communication history</h3>
+          </div>
+          <p class="muted text-sm comm-honesty">Recorded history — nothing here was delivered by this CRM.</p>
+          <div id="comm-list" class="comm-list"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit inquiry dialog -->
+  <dialog class="dialog" id="edit-dialog" aria-labelledby="edit-dialog-title">
+    <form class="dialog-body" id="edit-form" novalidate>
+      <h2 class="dialog-title" id="edit-dialog-title">Edit inquiry</h2>
+      <div class="dialog-grid">
+        <Field label="Full name" name="fullName" required />
+        <Field label="Email" name="email" type="email" required />
+        <Field label="Company" name="companyName" placeholder="Optional" />
+        <Field label="Project type" name="projectType" required placeholder="e.g. Website design" />
+        <div class="span-2">
+          <Field label="Project description" name="projectDescription" kind="textarea" rows={3} required />
+        </div>
+        <div class="span-2">
+          <Field label="Target audience" name="targetAudience" kind="textarea" rows={2} required />
+        </div>
+        <div class="span-2">
+          <Field
+            label="Current website URL"
+            name="currentWebsiteUrl"
+            placeholder="https://… (optional)"
+            hint="Must start with http:// or https:// when filled in."
+          />
+        </div>
+        <div class="span-2">
+          <Field label="Customer problem / need" name="customerProblem" kind="textarea" rows={2} required />
+        </div>
+        <Field label="Expected delivery timeline" name="expectedTimeline" required />
+        <Field label="Budget" name="budget" required placeholder="e.g. €5,000" />
+        <div class="span-2">
+          <Field label="Additional details" name="additionalDetails" kind="textarea" rows={2} placeholder="Optional" />
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <button class="btn" type="button" id="edit-cancel">Cancel</button>
+        <button class="btn btn-primary" type="submit" id="edit-save">Save changes</button>
+      </div>
+    </form>
+  </dialog>
+  <!-- The one compose implementation lives on /emails/ (Phase 4); the
+       quick action above deep-links there with ?compose=INQ-... -->
+</BaseLayout>
+
+<style is:global>
+  .skeleton-head {
+    margin-bottom: var(--space-4);
+  }
+
+  .detail-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+    margin-bottom: var(--space-4);
+  }
+
+  .head-main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+
+  .head-title {
+    font-size: var(--text-xl);
+  }
+
+  .head-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+  }
+
+  .detail-grid {
+    display: grid;
+    grid-template-columns: 1.7fr 1fr;
+    gap: var(--space-4);
+    align-items: start;
+  }
+
+  @media (max-width: 980px) {
+    .detail-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .col-main,
+  .col-side {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+  }
+
+  /* Project details definition list */
+  .fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: var(--space-4);
+    margin: var(--space-4) 0 0;
+  }
+
+  .fields .field-full {
+    grid-column: 1 / -1;
+  }
+
+  .fields dt {
+    font-size: var(--text-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    font-weight: 700;
+    margin-bottom: 3px;
+  }
+
+  .fields dd {
+    margin: 0;
+    font-size: var(--text-sm);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .fields dd a {
+    color: var(--accent-text);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  /* Notes */
+  .notes-hint,
+  .comm-honesty {
+    margin-bottom: var(--space-3);
+  }
+
+  .notes-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-top: var(--space-3);
+  }
+
+  /* Status control */
+  .status-controls {
+    display: flex;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+    flex-wrap: wrap;
+  }
+
+  .status-controls .select {
+    flex: 1;
+    min-width: 160px;
+  }
+
+  /* Customer card */
+  .customer-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+  }
+
+  .customer-card .cust-name {
+    font-weight: 700;
+    font-size: var(--text-md);
+  }
+
+  .customer-card a {
+    color: var(--accent-text);
+    font-weight: 650;
+  }
+
+  .customer-card .muted {
+    overflow-wrap: anywhere;
+  }
+
+  /* Communication items */
+  .comm-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .comm-item {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: var(--space-3);
+    background: var(--bg-surface-2);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .comm-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+    font-size: var(--text-xs);
+  }
+
+  .comm-channel {
+    font-weight: 750;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-secondary);
+  }
+
+  .comm-direction {
+    padding: 0.05rem 0.4rem;
+    border-radius: var(--radius-full);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+    text-transform: capitalize;
+  }
+
+  .comm-status {
+    font-weight: 700;
+    padding: 0.05rem 0.45rem;
+    border-radius: var(--radius-full);
+  }
+
+  .comm-status.s-draft {
+    color: var(--status-closed);
+    background: var(--status-closed-soft);
+  }
+
+  .comm-status.s-queued {
+    color: var(--warning);
+    background: var(--warning-soft);
+  }
+
+  .comm-status.s-sent {
+    color: var(--success);
+    background: var(--success-soft);
+  }
+
+  .comm-status.s-failed {
+    color: var(--danger);
+    background: var(--danger-soft);
+  }
+
+  .comm-time {
+    margin-left: auto;
+    color: var(--text-muted);
+  }
+
+  .comm-subject {
+    font-weight: 650;
+    font-size: var(--text-sm);
+  }
+
+  .comm-recipient {
+    font-size: var(--text-xs);
+    overflow-wrap: anywhere;
+  }
+
+  .comm-body {
+    font-size: var(--text-xs);
+    color: var(--text-secondary);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .comm-related {
+    font-size: 10px;
+    font-family: var(--font-mono);
+    color: var(--text-muted);
+  }
+
+  .empty-inline {
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+    font-style: italic;
+  }
+</style>
+
+<script>
+  import {
+    ensureSettings,
+    fetchCommunications,
+    fetchCustomer,
+    fetchInquiry,
+  } from '../../state/crm-store';
+  import { changeInquiryStatus, removeInquiry, saveInquiry } from '../../state/actions';
+  import { STATUS_META, isInquiryStatus } from '../../lib/status';
+  import { CHANNEL_LABELS, communicationStatusText } from '../../lib/communications';
+  import { formatDate, formatDateTime } from '../../lib/format';
+  import { isValidEmail, isValidUrl, isEmpty } from '../../lib/validate';
+  import { el, clear } from '../../scripts/ui/dom';
+  import { statusPill } from '../../scripts/ui/status-pill';
+  import { confirmAction, closeDialog, openDialog } from '../../scripts/ui/dialog';
+  import { showToast } from '../../scripts/ui/toast';
+  import { clearFieldErrors, focusFirstError, setFieldError } from '../../scripts/ui/form-errors';
+  import type { Communication, Customer, Inquiry } from '../../types/models';
+  import type { UpdateInquiryInput } from '../../types/inputs';
+
+  const loading = document.getElementById('view-loading');
+  const notFound = document.getElementById('not-found');
+  const notFoundMessage = document.getElementById('not-found-message');
+  const content = document.getElementById('view-content');
+
+  const idParam = new URLSearchParams(window.location.search).get('id');
+
+  let inquiry: Inquiry | null = null;
+  let customer: Customer | null = null;
+  let communications: Communication[] = [];
+
+  function showNotFound(message: string): void {
+    if (loading) loading.hidden = true;
+    if (content) content.hidden = true;
+    if (notFound) notFound.hidden = false;
+    if (notFoundMessage) notFoundMessage.textContent = message;
+    document.title = 'Inquiry not found · PersianBearStudio CRM';
+  }
+
+  // --- Rendering ---
+
+  function renderHead(): void {
+    if (!inquiry) return;
+    setText('d-id', inquiry.id);
+    setText('d-name', inquiry.fullName);
+    const meta = document.getElementById('d-meta');
+    if (meta) {
+      meta.textContent = `Created ${formatDate(inquiry.submittedAt)} · Last updated ${formatDateTime(inquiry.updatedAt)}`;
+    }
+    const pillHost = document.getElementById('d-status-pill');
+    if (pillHost) {
+      clear(pillHost);
+      pillHost.appendChild(statusPill(inquiry.status));
+    }
+    // Quick action deep-links into the single compose flow on /emails/.
+    const composeLink = document.getElementById('btn-compose') as HTMLAnchorElement | null;
+    if (composeLink) {
+      composeLink.href = `/emails/?compose=${encodeURIComponent(inquiry.id)}`;
+    }
+    document.title = `${inquiry.id} · PersianBearStudio CRM`;
+  }
+
+  function setText(id: string, text: string): void {
+    const node = document.getElementById(id);
+    if (node) node.textContent = text;
+  }
+
+  function fieldRow(label: string, value: string, full = false): HTMLElement {
+    return el('div', { class: full ? 'field-full' : '' }, [
+      el('dt', {}, [label]),
+      el('dd', {}, [value === '' ? '—' : value]),
+    ]);
+  }
+
+  function fieldLink(label: string, href: string, text: string): HTMLElement {
+    return el('div', { class: 'field-full' }, [
+      el('dt', {}, [label]),
+      el('dd', {}, [el('a', { href, rel: 'noopener noreferrer', target: '_blank' }, [text])]),
+    ]);
+  }
+
+  function renderFields(): void {
+    if (!inquiry) return;
+    const host = document.getElementById('d-fields');
+    if (!host) return;
+    clear(host);
+
+    host.appendChild(fieldRow('Full name', inquiry.fullName));
+    host.appendChild(fieldRow('Email', inquiry.email));
+    host.appendChild(fieldRow('Company', inquiry.companyName ?? ''));
+    host.appendChild(fieldRow('Project type', inquiry.projectType));
+    host.appendChild(fieldRow('Project description', inquiry.projectDescription, true));
+    host.appendChild(fieldRow('Target audience', inquiry.targetAudience, true));
+    if (inquiry.currentWebsiteUrl && inquiry.currentWebsiteUrl.trim() !== '') {
+      host.appendChild(
+        fieldLink('Current website URL', inquiry.currentWebsiteUrl, inquiry.currentWebsiteUrl),
+      );
+    } else {
+      host.appendChild(fieldRow('Current website URL', ''));
+    }
+    host.appendChild(fieldRow('Customer problem / need', inquiry.customerProblem, true));
+    host.appendChild(fieldRow('Expected delivery timeline', inquiry.expectedTimeline));
+    host.appendChild(fieldRow('Budget', inquiry.budget));
+    host.appendChild(fieldRow('Additional details', inquiry.additionalDetails ?? '', true));
+    host.appendChild(fieldRow('Status', STATUS_META[inquiry.status].label));
+    host.appendChild(fieldRow('Submission date', formatDateTime(inquiry.submittedAt)));
+    host.appendChild(fieldRow('Last updated', formatDateTime(inquiry.updatedAt)));
+  }
+
+  function renderStatus(): void {
+    if (!inquiry) return;
+    const meta = STATUS_META[inquiry.status];
+    setText('status-description', meta.description);
+    const select = document.getElementById('status-select') as HTMLSelectElement | null;
+    if (select) select.value = inquiry.status;
+    updateStatusButton();
+  }
+
+  /** Button reflects the SELECTED value without resetting the selection. */
+  function updateStatusButton(): void {
+    if (!inquiry) return;
+    const select = document.getElementById('status-select') as HTMLSelectElement | null;
+    const button = document.getElementById('btn-update-status') as HTMLButtonElement | null;
+    if (!select || !button) return;
+    const selected = select.value;
+    const same = selected === inquiry.status;
+    button.disabled = same;
+    button.textContent = same
+      ? 'Current status'
+      : `Change to ${isInquiryStatus(selected) ? STATUS_META[selected].label : selected}`;
+  }
+
+  function renderCustomer(): void {
+    const host = document.getElementById('customer-card');
+    if (!host) return;
+    clear(host);
+
+    if (inquiry?.customerId === null || inquiry?.customerId === undefined) {
+      host.appendChild(
+        el('p', { class: 'empty-inline' }, ['Not linked to a customer record.']),
+      );
+      return;
+    }
+    if (!customer) {
+      host.appendChild(el('p', { class: 'empty-inline' }, ['Loading customer…']));
+      return;
+    }
+
+    host.appendChild(el('span', { class: 'cust-name' }, [customer.companyName ?? customer.fullName]));
+    host.appendChild(el('span', { class: 'muted' }, [customer.fullName]));
+    host.appendChild(el('span', { class: 'muted' }, [customer.email]));
+    if (customer.location) host.appendChild(el('span', { class: 'muted' }, [customer.location]));
+    host.appendChild(
+      el('a', { href: `/customers/view/?id=${encodeURIComponent(customer.id)}` }, [
+        'Open customer record →',
+      ]),
+    );
+  }
+
+  function renderCommunications(): void {
+    const host = document.getElementById('comm-list');
+    if (!host) return;
+    clear(host);
+
+    if (communications.length === 0) {
+      host.appendChild(
+        el('p', { class: 'empty-inline' }, ['No communications recorded for this inquiry yet.']),
+      );
+      return;
+    }
+
+    for (const comm of communications) {
+      host.appendChild(
+        el('article', { class: 'comm-item' }, [
+          el('div', { class: 'comm-head' }, [
+            el('span', { class: 'comm-channel' }, [CHANNEL_LABELS[comm.channel]]),
+            el('span', { class: 'comm-direction' }, [comm.direction]),
+            el('span', { class: `comm-status s-${comm.status}` }, [communicationStatusText(comm)]),
+            el('span', { class: 'comm-time' }, [formatDateTime(comm.createdAt)]),
+          ]),
+          el('div', { class: 'comm-subject' }, [comm.subject]),
+          el('div', { class: 'comm-recipient muted' }, [`To: ${comm.recipientEmail}`]),
+          el('p', { class: 'comm-body' }, [comm.body]),
+          el('span', { class: 'comm-related' }, [`${comm.id} · ${comm.inquiryId}`]),
+        ]),
+      );
+    }
+  }
+
+  async function refreshCommunications(): Promise<void> {
+    if (!inquiry) return;
+    try {
+      communications = await fetchCommunications({ inquiryId: inquiry.id });
+      renderCommunications();
+    } catch (error) {
+      const host = document.getElementById('comm-list');
+      if (host) {
+        clear(host);
+        host.appendChild(
+          el('p', { class: 'empty-inline' }, [
+            `Could not load communications: ${error instanceof Error ? error.message : String(error)}`,
+          ]),
+        );
+      }
+    }
+  }
+
+  function openEditDialog(): void {
+    if (!inquiry) return;
+    const form = document.getElementById('edit-form') as HTMLFormElement | null;
+    if (!form) return;
+    clearFieldErrors(form);
+    const set = (name: string, value: string): void => {
+      const control = form.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | null;
+      if (control) control.value = value;
+    };
+    set('fullName', inquiry.fullName);
+    set('email', inquiry.email);
+    set('companyName', inquiry.companyName ?? '');
+    set('projectType', inquiry.projectType);
+    set('projectDescription', inquiry.projectDescription);
+    set('targetAudience', inquiry.targetAudience);
+    set('currentWebsiteUrl', inquiry.currentWebsiteUrl ?? '');
+    set('customerProblem', inquiry.customerProblem);
+    set('expectedTimeline', inquiry.expectedTimeline);
+    set('budget', inquiry.budget);
+    set('additionalDetails', inquiry.additionalDetails ?? '');
+    openDialog('edit-dialog');
+  }
+
+  function validateEditForm(form: HTMLFormElement): boolean {
+    clearFieldErrors(form);
+    const value = (name: string): string => {
+      const control = form.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | null;
+      return control ? control.value : '';
+    };
+
+    let valid = true;
+    const requiredFields: [string, string][] = [
+      ['projectType', 'Project type is required.'],
+      ['projectDescription', 'Project description is required.'],
+      ['targetAudience', 'Target audience is required.'],
+      ['customerProblem', 'Customer problem is required.'],
+      ['expectedTimeline', 'Timeline is required.'],
+      ['budget', 'Budget is required.'],
+    ];
+
+    if (isEmpty(value('fullName'))) {
+      setFieldError(form, 'fullName', 'Full name is required.');
+      valid = false;
+    }
+    if (isEmpty(value('email'))) {
+      setFieldError(form, 'email', 'Email is required.');
+      valid = false;
+    } else if (!isValidEmail(value('email'))) {
+      setFieldError(form, 'email', 'Enter a valid email address.');
+      valid = false;
+    }
+    for (const [name, message] of requiredFields) {
+      if (isEmpty(value(name))) {
+        setFieldError(form, name, message);
+        valid = false;
+      }
+    }
+    if (!isValidUrl(value('currentWebsiteUrl'))) {
+      setFieldError(form, 'currentWebsiteUrl', 'Enter a full URL starting with http:// or https://.');
+      valid = false;
+    }
+    return valid;
+  }
+
+  async function handleEditSubmit(event: Event): Promise<void> {
+    event.preventDefault();
+    if (!inquiry) return;
+    const form = event.currentTarget as HTMLFormElement;
+    if (!validateEditForm(form)) {
+      focusFirstError(form);
+      return;
+    }
+
+    const value = (name: string): string => {
+      const control = form.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | null;
+      return control ? control.value.trim() : '';
+    };
+    const orNull = (value: string): string | null => (value === '' ? null : value);
+
+    const input: UpdateInquiryInput = {
+      fullName: value('fullName'),
+      email: value('email'),
+      companyName: orNull(value('companyName')),
+      projectType: value('projectType'),
+      projectDescription: value('projectDescription'),
+      targetAudience: value('targetAudience'),
+      currentWebsiteUrl: orNull(value('currentWebsiteUrl')),
+      customerProblem: value('customerProblem'),
+      expectedTimeline: value('expectedTimeline'),
+      budget: value('budget'),
+      additionalDetails: orNull(value('additionalDetails')),
+    };
+
+    const saveButton = document.getElementById('edit-save') as HTMLButtonElement | null;
+    if (saveButton) saveButton.disabled = true;
+    try {
+      inquiry = await saveInquiry(inquiry.id, input);
+      closeDialog('edit-dialog');
+      renderHead();
+      renderFields();
+      renderStatus();
+      showToast('Inquiry updated.', 'success');
+    } catch (error) {
+      showToast(
+        `Could not save: ${error instanceof Error ? error.message : String(error)}`,
+        'error',
+      );
+    } finally {
+      if (saveButton) saveButton.disabled = false;
+    }
+  }
+
+  async function handleStatusUpdate(): Promise<void> {
+    if (!inquiry) return;
+    const select = document.getElementById('status-select') as HTMLSelectElement | null;
+    const next = select?.value;
+    if (!isInquiryStatus(next) || next === inquiry.status) return;
+
+    const button = document.getElementById('btn-update-status') as HTMLButtonElement | null;
+    if (button) button.disabled = true;
+    try {
+      inquiry = await changeInquiryStatus(inquiry.id, next);
+      renderHead();
+      renderFields();
+      renderStatus();
+      showToast(`Status updated to “${STATUS_META[next].label}”.`, 'success');
+    } catch (error) {
+      showToast(
+        `Could not update status: ${error instanceof Error ? error.message : String(error)}`,
+        'error',
+      );
+      renderStatus();
+    }
+  }
+
+  async function handleNotesSave(): Promise<void> {
+    if (!inquiry) return;
+    const input = document.getElementById('notes-input') as HTMLTextAreaElement | null;
+    const status = document.getElementById('notes-status');
+    const button = document.getElementById('btn-save-notes') as HTMLButtonElement | null;
+    if (!input || !button) return;
+
+    button.disabled = true;
+    if (status) status.textContent = 'Saving…';
+    try {
+      inquiry = await saveInquiry(inquiry.id, { internalNotes: input.value });
+      renderHead();
+      if (status) status.textContent = 'Saved.';
+      showToast('Internal notes saved.', 'success');
+    } catch (error) {
+      if (status) status.textContent = '';
+      showToast(
+        `Could not save notes: ${error instanceof Error ? error.message : String(error)}`,
+        'error',
+      );
+    } finally {
+      button.disabled = false;
+      window.setTimeout(() => {
+        if (status) status.textContent = '';
+      }, 2500);
+    }
+  }
+
+  async function handleDelete(): Promise<void> {
+    if (!inquiry) return;
+    const confirmed = await confirmAction({
+      title: `Delete ${inquiry.id}?`,
+      message: `This permanently deletes the inquiry from “${inquiry.fullName}” and its ${communications.length} communication record${communications.length === 1 ? '' : 's'}. This cannot be undone.`,
+      confirmLabel: 'Delete inquiry',
+      cancelLabel: 'Keep inquiry',
+    });
+    if (!confirmed) return;
+    try {
+      await removeInquiry(inquiry.id);
+      // Carry the notice across the navigation via the URL (the toast from
+      // this page would be destroyed by the redirect).
+      window.location.href = `/inquiries/?deleted=${encodeURIComponent(inquiry.id)}`;
+    } catch (error) {
+      showToast(
+        `Could not delete: ${error instanceof Error ? error.message : String(error)}`,
+        'error',
+      );
+    }
+  }
+
+  // --- Boot ---
+
+  async function boot(): Promise<void> {
+    if (!idParam || idParam.trim() === '') {
+      showNotFound('No inquiry id was provided in the URL. Open one from the inquiry list.');
+      return;
+    }
+
+    try {
+      inquiry = await fetchInquiry(idParam);
+    } catch (error) {
+      showNotFound(
+        `Could not load the inquiry: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return;
+    }
+
+    if (!inquiry) {
+      showNotFound(`No inquiry with the id “${idParam}” was found.`);
+      return;
+    }
+
+    // Review F1: this view renders dates without loading collections, so
+    // activate the stored date format before the first date is formatted.
+    await ensureSettings();
+
+    if (loading) loading.hidden = true;
+    if (content) content.hidden = false;
+
+    const notesInput = document.getElementById('notes-input') as HTMLTextAreaElement | null;
+    if (notesInput) notesInput.value = inquiry.internalNotes;
+
+    renderHead();
+    renderFields();
+    renderStatus();
+
+    // Customer + communications load alongside; statuses are independent.
+    if (inquiry.customerId !== null) {
+      void fetchCustomer(inquiry.customerId)
+        .then((found) => {
+          customer = found;
+          renderCustomer();
+        })
+        .catch(() => {
+          customer = null;
+          renderCustomer();
+        });
+    } else {
+      renderCustomer();
+    }
+
+    void refreshCommunications();
+
+    // --- Events ---
+    document.getElementById('btn-edit')?.addEventListener('click', openEditDialog);
+    document.getElementById('edit-cancel')?.addEventListener('click', () => closeDialog('edit-dialog'));
+    document.getElementById('edit-form')?.addEventListener('submit', (event) => {
+      void handleEditSubmit(event);
+    });
+
+    document.getElementById('btn-update-status')?.addEventListener('click', () => {
+      void handleStatusUpdate();
+    });
+
+    document.getElementById('btn-save-notes')?.addEventListener('click', () => {
+      void handleNotesSave();
+    });
+
+    document.getElementById('status-select')?.addEventListener('change', updateStatusButton);
+
+    document.getElementById('btn-delete')?.addEventListener('click', () => {
+      void handleDelete();
+    });
+  }
+
+  void boot().catch((error: unknown) => {
+    console.error('[crm] inquiry detail failed:', error);
+    showNotFound(error instanceof Error ? error.message : String(error));
+  });
+</script>

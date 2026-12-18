@@ -1,0 +1,177 @@
+/**
+ * PersianBearStudio CRM - design tokens (ARCHITECTURE.md §7).
+ *
+ * One source of truth for colour, spacing, type, radius and elevation.
+ * The dark palette matches the public site (#101114 canvas, #18191d
+ * elevated, #f07835 accent, Manrope). The light theme overrides colour
+ * tokens only, so every component works in both automatically.
+ *
+ * `public/theme-init.js` resolves the stored preference (dark | light |
+ * system) and sets data-theme on <html> before first paint - zero flash.
+ */
+
+:root {
+  /* --- Palette: dark (default) --- */
+  --bg-canvas: #101114;
+  --bg-surface: #141519;
+  --bg-surface-2: #18191d;
+  --bg-elevated: #1e2026;
+  --bg-inset: #0c0d10;
+  --border: #24262c;
+  --border-strong: #353842;
+  --text-primary: #f2f3f5;
+  --text-secondary: #a9adb6;
+  --text-muted: #7d828d;
+
+  /* --- Accent: PersianBear orange (site palette) --- */
+  --accent: #f07835;
+  --accent-strong: #ff8b4a;
+  --accent-soft: rgba(240, 120, 53, 0.14);
+  --accent-border: rgba(240, 120, 53, 0.5);
+  --accent-contrast: #191005;
+  /* Text counterpart of the accent (links, badges, focus ring). In dark
+     mode the brand orange already passes AA on every dark surface
+     (worst 4.70:1), so it equals --accent; light mode overrides it. */
+  --accent-text: #f07835;
+
+  /* --- Status colours (ARCHITECTURE.md §4 mapping) --- */
+  --status-pending: #e0a33e;
+  --status-progress: #f07835;
+  --status-awaiting: #5b9cf0;
+  --status-resolved: #46b17b;
+  --status-closed: #98999e;
+  --status-pending-soft: rgba(224, 163, 62, 0.14);
+  --status-progress-soft: rgba(240, 120, 53, 0.14);
+  --status-awaiting-soft: rgba(91, 156, 240, 0.14);
+  --status-resolved-soft: rgba(70, 177, 123, 0.14);
+  --status-closed-soft: rgba(138, 139, 145, 0.16);
+
+  /* --- Feedback --- */
+  --danger: #f3666b;
+  --danger-soft: rgba(242, 85, 90, 0.14);
+  --success: #46b17b;
+  --success-soft: rgba(70, 177, 123, 0.14);
+  --warning: #e0a33e;
+  --warning-soft: rgba(224, 163, 62, 0.14);
+
+  /* --- Typography --- */
+  --font-sans: 'Manrope Variable', 'Manrope', ui-sans-serif, system-ui, -apple-system,
+    'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-md: 0.9375rem;
+  --text-lg: 1.0625rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --leading-tight: 1.25;
+  --leading-normal: 1.5;
+
+  /* --- Spacing (4px grid) --- */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+
+  /* --- Radius & elevation --- */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-full: 999px;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.45);
+
+  /* --- Layout --- */
+  --sidebar-w: 248px;
+  --header-h: 64px;
+  --content-max: 1440px;
+  --z-drawer: 40;
+  --z-header: 30;
+  --z-sidebar: 50;
+
+  /* --- Motion --- */
+  --ease: cubic-bezier(0.32, 0.72, 0.3, 1);
+  --dur-fast: 120ms;
+  --dur: 200ms;
+
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  --bg-canvas: #f7f5f1;
+  --bg-surface: #ffffff;
+  --bg-surface-2: #f3f1ec;
+  --bg-elevated: #ffffff;
+  --bg-inset: #efece6;
+  --border: #e2ded6;
+  --border-strong: #cfc9bf;
+  --text-primary: #1b1c20;
+  --text-secondary: #54565c;
+  /* Darkened from #7e8088 so muted text clears WCAG AA (4.5:1) on the
+     light canvas - the DoD contrast check for light theme. */
+  --text-muted: #6b6d75;
+
+  --accent-soft: rgba(240, 120, 53, 0.12);
+  --accent-border: rgba(240, 120, 53, 0.45);
+  /* ARCHITECTURE.md keeps the brand accent unchanged in light mode, but
+     #f07835 is 2.8:1 as text on the light canvas AND under white button
+     labels - both below the binding WCAG AA bar (>= 4.5:1 both themes).
+     Reconciliation: FILLS keep the brand orange and take the dark label the
+     dark theme already uses (--accent-contrast #191005 = 6.66:1 on brand);
+     accent-coloured TEXT uses --accent-text, the same hue at 64% light
+     (worst case 4.66:1, measured over every parent incl. the soft tint on
+     the inset surface). Focus rings use it too (6.1:1 vs white > 3:1). */
+  --accent-contrast: #191005;
+  --accent-text: #9a4d22;
+
+  /* Darker status hues keep text contrast >= 4.5:1 on light surfaces -
+     verified over every parent a badge can sit on (white cards, canvas,
+     surface-2, inset) composited with each pill's own soft tint; worst
+     case 4.55:1. Soft tints keep the original rgb; only text darkened. */
+  --status-pending: #7d5700;
+  --status-progress: #9b480e;
+  --status-awaiting: #305cb4;
+  --status-resolved: #186b46;
+  --status-closed: #5d5f64;
+  --status-pending-soft: rgba(130, 91, 0, 0.12);
+  --status-progress-soft: rgba(158, 73, 14, 0.12);
+  --status-awaiting-soft: rgba(49, 94, 184, 0.12);
+  --status-resolved-soft: rgba(25, 112, 73, 0.12);
+  --status-closed-soft: rgba(97, 99, 105, 0.14);
+
+  --danger: #b13137;
+  --danger-soft: rgba(177, 49, 55, 0.1);
+  --success: #186b46;
+  --success-soft: rgba(25, 112, 73, 0.14);
+  --warning: #7d5700;
+  --warning-soft: rgba(130, 91, 0, 0.14);
+
+  --shadow-sm: 0 1px 2px rgba(27, 28, 32, 0.06);
+  --shadow-md: 0 8px 24px rgba(27, 28, 32, 0.08);
+  --shadow-lg: 0 18px 48px rgba(27, 28, 32, 0.14);
+
+  color-scheme: light;
+}
+
+/*
+ * Density (Settings > Appearance): compact tightens the spacing scale and
+ * control heights globally. Applied by scripts/theme.ts via the
+ * `data-density` attribute (theme-init.js sets it pre-paint).
+ */
+:root[data-density='compact'] {
+  --space-3: 0.5rem;
+  --space-4: 0.75rem;
+  --space-5: 1rem;
+  --space-6: 1.25rem;
+  --space-8: 1.5rem;
+  --space-10: 2rem;
+  --space-12: 2.5rem;
+  --header-h: 56px;
+}

@@ -1,0 +1,20 @@
+# Local-only configuration for `npx wrangler dev`.
+#
+# Copy this file to `.dev.vars` (gitignored) and replace the placeholders
+# with values from your own Supabase project. Never commit `.dev.vars`,
+# and never put a real value in this example file.
+#
+# Production secrets are set with `npx wrangler secret put <NAME>` - see
+# DEPLOYMENT.md. The CRM Worker needs no secret key: it talks to PostgREST
+# with the admin's own session token, so RLS applies a second time.
+
+# Project URL, non-secret: https://<project-ref>.supabase.co
+SUPABASE_URL=https://YOUR-PROJECT-REF.supabase.co
+
+# Publishable (anon) key. Safe to expose server-side; the browser never
+# receives it - the Worker holds it and forwards it as `apikey`.
+SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
+
+# The one allowlisted admin address. Fail closed when unset: the Worker
+# answers 503 instead of serving an unauthenticated CRM shell.
+ADMIN_EMAIL=admin@example.com

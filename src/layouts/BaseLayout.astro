@@ -1,0 +1,52 @@
+---
+import '@fontsource-variable/manrope';
+import '../styles/base.css';
+import '../styles/layout.css';
+import '../styles/utilities.css';
+import Sidebar from '../components/shell/Sidebar.astro';
+import Header from '../components/shell/Header.astro';
+import ToastHost from '../components/ui/ToastHost.astro';
+import ConfirmDialog from '../components/ui/ConfirmDialog.astro';
+import StorageBanner from '../components/ui/StorageBanner.astro';
+
+interface Props {
+  title: string;
+  /** 'none' = no active nav item (404 page). */
+  active: 'dashboard' | 'inquiries' | 'customers' | 'emails' | 'settings' | 'none';
+}
+
+const { title, active } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="generator" content={Astro.generator} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{title} · PersianBearStudio CRM</title>
+    <!-- Resolves stored theme (dark|light|system) before first paint; external
+         file so script-src 'self' stays sufficient. -->
+    <script is:inline src="/theme-init.js"></script>
+  </head>
+  <body>
+    <div class="app">
+      <Sidebar active={active} />
+      <div class="app-main">
+        <Header title={title} />
+        <main class="app-content" id="main-content">
+          <StorageBanner />
+          <slot />
+        </main>
+      </div>
+      <div class="drawer-overlay" id="drawer-overlay" hidden></div>
+    </div>
+
+    <ToastHost />
+    <ConfirmDialog />
+
+    <script is:inline src="/shell.js"></script>
+  </body>
+</html>

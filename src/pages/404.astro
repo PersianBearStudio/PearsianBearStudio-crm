@@ -1,0 +1,35 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="Page not found" active="none">
+  <section class="card notfound">
+    <div class="code">404</div>
+    <h2 class="heading">That page does not exist</h2>
+    <p class="muted">Check the address, or head back to the dashboard.</p>
+    <p><a class="btn btn-primary" href="/">Back to dashboard</a></p>
+  </section>
+</BaseLayout>
+
+<style>
+  .notfound {
+    max-width: 520px;
+    text-align: center;
+    padding: var(--space-10) var(--space-6);
+  }
+
+  .code {
+    font-size: var(--text-2xl);
+    font-weight: 800;
+    color: var(--accent-text);
+    margin-bottom: var(--space-2);
+  }
+
+  .heading {
+    margin-bottom: var(--space-2);
+  }
+
+  .notfound p {
+    margin-bottom: var(--space-5);
+  }
+</style>

@@ -1,0 +1,17 @@
+---
+/**
+ * The one confirmation dialog for the whole app (destructive actions).
+ * Driven by scripts/ui/dialog.ts -> confirmAction(); markup only here.
+ */
+---
+
+<dialog class="dialog confirm-dialog" id="confirm-dialog" aria-labelledby="confirm-dialog-title">
+  <form method="dialog" class="dialog-body">
+    <h2 class="dialog-title" id="confirm-dialog-title">Confirm</h2>
+    <p class="dialog-message" id="confirm-dialog-message"></p>
+    <div class="dialog-actions">
+      <button class="btn" type="submit" value="cancel" id="confirm-dialog-cancel">Cancel</button>
+      <button class="btn btn-danger" type="submit" value="confirm" id="confirm-dialog-accept">Confirm</button>
+    </div>
+  </form>
+</dialog>

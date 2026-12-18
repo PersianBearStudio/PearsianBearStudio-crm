@@ -1,0 +1,54 @@
+# Cloudflare Workers configuration for the PersianBearStudio CRM
+# Docs: https://developers.cloudflare.com/wrangler/configuration/
+#
+# Quick start (full walkthrough in DEPLOYMENT.md):
+#   npm run build          # build the static app to dist/
+#   npx wrangler dev       # local Worker dev at http://localhost:8787
+#   npx wrangler deploy    # publish (NOT run by the agents - user action)
+#
+# Secrets (set with `npx wrangler secret put <NAME>`, never committed):
+#   ADMIN_EMAIL               allowlisted admin address (fail closed if unset)
+#   SUPABASE_PUBLISHABLE_KEY  Supabase publishable/anon key (safe server-side)
+# Non-secret:
+#   SUPABASE_URL              https://<project-ref>.supabase.co
+
+name = "persianbear-crm"
+main = "src/worker/index.ts"
+compatibility_date = "2026-09-23"
+
+# Serve the static Astro build (dist/) through the Worker.
+# `run_worker_first` routes HTML + API through the Worker so it can gate
+# sessions and set its own security headers; fingerprinted assets
+# (/_astro/*, /theme-init.js, ...) are still served from the edge with
+# public/_headers applied.
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "404-page"
+run_worker_first = [
+  "/api/*",
+  "/",
+  "/login",
+  "/login/*",
+  "/inquiries/*",
+  "/customers/*",
+  "/emails/*",
+  "/settings/*",
+]
+
+# Login rate limit: 5 attempts / 60 s per email+IP (INTEGRATION §4).
+# Cloudflare limits are approximate and per location: a brake, not a guarantee.
+[[ratelimits]]
+name = "AUTH_RATE_LIMITER"
+namespace_id = "1001"
+[ratelimits.simple]
+limit = 5
+period = 60
+
+# API rate limit: 120 requests / 60 s per admin user id.
+[[ratelimits]]
+name = "API_RATE_LIMITER"
+namespace_id = "1002"
+[ratelimits.simple]
+limit = 120
+period = 60

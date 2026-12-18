@@ -1,0 +1,321 @@
+---
+import AuthLayout from '../layouts/AuthLayout.astro';
+import Field from '../components/ui/Field.astro';
+---
+
+<AuthLayout title="Sign in">
+  <div class="auth-brand">
+    <span class="brand-mark" aria-hidden="true">PB</span>
+    <span class="brand-text">
+      <strong>PersianBear</strong>
+      <span class="brand-sub">CRM</span>
+    </span>
+  </div>
+
+  <section class="card auth-card">
+    <h1 class="auth-title">Sign in</h1>
+    <p class="auth-sub">Private CRM administration panel for PersianBearStudio.</p>
+
+    <p class="form-alert" id="expired-alert" role="status" hidden>
+      Your session expired. Please sign in again.
+    </p>
+
+    <form id="login-form" novalidate>
+      <Field
+        label="Email"
+        name="email"
+        type="email"
+        required
+        autocomplete="username"
+        placeholder="you@example.com"
+      />
+
+      <div class="field">
+        <label class="field-label" for="f-password">Password <span class="req" aria-hidden="true">*</span></label>
+        <div class="pw-wrap">
+          <input
+            class="input"
+            id="f-password"
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            required
+            aria-describedby="err-password"
+          />
+          <button class="btn btn-ghost pw-toggle" type="button" id="pw-toggle" aria-pressed="false"
+            >Show</button
+          >
+        </div>
+        <p class="field-error" id="err-password" data-error-for="password" hidden></p>
+      </div>
+
+      <label class="remember">
+        <input type="checkbox" name="remember" checked />
+        <span>Keep me signed in on this device</span>
+      </label>
+
+      <p class="form-alert" id="login-alert" role="alert" hidden></p>
+
+      <button class="btn btn-primary submit" type="submit" id="login-submit">Sign in</button>
+    </form>
+  </section>
+
+  <p class="auth-foot muted">Access is restricted to the studio administrator account.</p>
+</AuthLayout>
+
+<style>
+  .auth-brand {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-bottom: var(--space-5);
+    justify-content: center;
+  }
+
+  .brand-mark {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: var(--radius-sm);
+    background: var(--accent);
+    color: var(--accent-contrast);
+    font-size: var(--text-sm);
+    font-weight: 800;
+  }
+
+  .brand-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+  }
+
+  .brand-text strong {
+    font-size: var(--text-md);
+    font-weight: 750;
+  }
+
+  .brand-sub {
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .auth-card {
+    padding: var(--space-6);
+  }
+
+  .auth-title {
+    font-size: var(--text-xl);
+    margin-bottom: var(--space-1);
+  }
+
+  .auth-sub {
+    color: var(--text-secondary);
+    font-size: var(--text-sm);
+    margin-bottom: var(--space-4);
+  }
+
+  #login-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  .pw-wrap {
+    position: relative;
+    display: flex;
+  }
+
+  .pw-wrap .input {
+    padding-right: 4.2rem;
+  }
+
+  .pw-toggle {
+    position: absolute;
+    right: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 0.25rem 0.5rem;
+    font-size: var(--text-xs);
+  }
+
+  .remember {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  .remember input {
+    accent-color: var(--accent);
+  }
+
+  .form-alert {
+    background: var(--danger-soft);
+    color: var(--danger);
+    border-radius: var(--radius-sm);
+    padding: 0.6rem 0.75rem;
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+
+  .submit {
+    width: 100%;
+    padding: 0.65rem;
+    font-size: var(--text-md);
+  }
+
+  .submit:disabled {
+    opacity: 0.7;
+    cursor: progress;
+  }
+
+  .auth-foot {
+    text-align: center;
+    font-size: var(--text-xs);
+    margin-top: var(--space-4);
+  }
+</style>
+
+<script>
+  import { isEmpty, isValidEmail } from '../lib/validate';
+  import { clearFieldErrors, focusFirstError, setFieldError } from '../scripts/ui/form-errors';
+
+  const form = document.getElementById('login-form') as HTMLFormElement;
+  const submitButton = document.getElementById('login-submit') as HTMLButtonElement;
+  const alertBox = document.getElementById('login-alert');
+  const expiredAlert = document.getElementById('expired-alert');
+  const passwordInput = document.getElementById('f-password') as HTMLInputElement;
+  const pwToggle = document.getElementById('pw-toggle') as HTMLButtonElement;
+
+  // `?expired=1` is set by the Worker/API on session_expired (review note 6).
+  if (new URLSearchParams(window.location.search).get('expired') === '1' && expiredAlert) {
+    expiredAlert.hidden = false;
+  }
+
+  function showAlert(message: string): void {
+    if (!alertBox) return;
+    alertBox.textContent = message;
+    alertBox.hidden = false;
+  }
+
+  function hideAlert(): void {
+    if (alertBox) {
+      alertBox.textContent = '';
+      alertBox.hidden = true;
+    }
+  }
+
+  function setLoading(loading: boolean): void {
+    submitButton.disabled = loading;
+    submitButton.textContent = loading ? 'Signing in…' : 'Sign in';
+    form.setAttribute('aria-busy', String(loading));
+  }
+
+  /**
+   * Only same-origin absolute paths, never the login page itself.
+   *
+   * Review note (James): URLSearchParams already decodes `%5C` into a
+   * backslash and browsers treat a leading backslash as a slash, so a raw
+   * backslash or control character falls back to `/`, then the candidate
+   * is resolved against the current origin and must stay on it (this also
+   * rejects `//evil.com` and absolute URLs), and must not be the login
+   * page itself.
+   */
+  function nextDestination(): string {
+    const raw = new URLSearchParams(window.location.search).get('next');
+    if (!raw) return '/';
+    if (raw.includes('\\') || /[\u0000-\u001f\u007f]/.test(raw)) return '/';
+    if (!raw.startsWith('/') || raw.startsWith('//')) return '/';
+    let resolved: URL;
+    try {
+      resolved = new URL(raw, window.location.origin);
+    } catch {
+      return '/';
+    }
+    if (resolved.origin !== window.location.origin) return '/';
+    if (resolved.pathname === '/login' || resolved.pathname.startsWith('/login/')) return '/';
+    return `${resolved.pathname}${resolved.search}${resolved.hash}`;
+  }
+
+  pwToggle.addEventListener('click', () => {
+    const showing = passwordInput.type === 'text';
+    passwordInput.type = showing ? 'password' : 'text';
+    pwToggle.textContent = showing ? 'Show' : 'Hide';
+    pwToggle.setAttribute('aria-pressed', String(!showing));
+  });
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    hideAlert();
+    clearFieldErrors(form);
+
+    const email = (form.elements.namedItem('email') as HTMLInputElement).value;
+    const password = passwordInput.value;
+    const remember = (form.elements.namedItem('remember') as HTMLInputElement).checked;
+
+    let valid = true;
+    if (isEmpty(email)) {
+      setFieldError(form, 'email', 'Enter your email address.');
+      valid = false;
+    } else if (!isValidEmail(email)) {
+      setFieldError(form, 'email', 'That does not look like a valid email address.');
+      valid = false;
+    }
+    if (isEmpty(password)) {
+      setFieldError(form, 'password', 'Enter your password.');
+      valid = false;
+    }
+    if (!valid) {
+      focusFirstError(form);
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CRM-Request': '1' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ email, password, remember }),
+      });
+
+      if (response.ok) {
+        window.location.assign(nextDestination());
+        return;
+      }
+
+      // Map the error contract to inline messages; never echo server bodies.
+      let code = '';
+      try {
+        const payload = (await response.json()) as { error?: { code?: string } };
+        code = payload?.error?.code ?? '';
+      } catch {
+        /* non-JSON answer falls through to the generic message */
+      }
+
+      if (response.status === 429 || code === 'rate_limited') {
+        const retryAfter = Number(response.headers.get('Retry-After') ?? '60');
+        const seconds = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : 60;
+        showAlert(`Too many attempts. Please wait ${seconds} seconds before trying again.`);
+      } else if (response.status === 401 || code === 'invalid_credentials') {
+        showAlert('Email or password is incorrect.');
+      } else if (code === 'server_error' || code === 'upstream_unavailable' || response.status >= 500) {
+        showAlert('Sign-in is temporarily unavailable. Please try again shortly.');
+      } else {
+        showAlert('Could not sign in right now. Please try again.');
+      }
+      setLoading(false);
+      passwordInput.focus();
+    } catch {
+      // Network failure: honest offline message, no details.
+      showAlert('Cannot reach the server. Check your connection and try again.');
+      setLoading(false);
+      passwordInput.focus();
+    }
+  });
+</script>

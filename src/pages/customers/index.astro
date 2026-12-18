@@ -1,0 +1,331 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { CUSTOMER_SORT_OPTIONS } from '../../lib/customer-query';
+---
+
+<BaseLayout title="Customers" active="customers">
+  <div class="toolbar" role="search">
+    <div class="field grow">
+      <label class="field-label" for="cq">Search</label>
+      <input
+        class="input"
+        id="cq"
+        type="search"
+        placeholder="Name, email, company or ID"
+        autocomplete="off"
+      />
+    </div>
+    <div class="field">
+      <label class="field-label" for="csort">Sort</label>
+      <select class="select" id="csort">
+        {CUSTOMER_SORT_OPTIONS.map((option) => <option value={option.key}>{option.label}</option>)}
+      </select>
+    </div>
+    <button class="btn" type="button" id="creset">Reset</button>
+  </div>
+
+  <p class="muted text-sm list-summary" id="c-summary" role="status">Loading customers…</p>
+
+  <section class="card table-card" aria-label="Customer list">
+    <div class="table-wrap" id="c-table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th scope="col">Customer</th>
+            <th scope="col">Company</th>
+            <th scope="col">Location</th>
+            <th scope="col">Inquiries</th>
+            <th scope="col">Updated</th>
+            <th scope="col"><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody id="c-rows">
+          {
+            Array.from({ length: 5 }, () => (
+              <tr aria-hidden="true">
+                <td colspan="6" style="padding: 0.75rem">
+                  <div class="skeleton-row">
+                    <div class="skeleton" style="height: 1rem; flex: 2" />
+                    <div class="skeleton" style="height: 1rem; flex: 1" />
+                    <div class="skeleton" style="height: 1rem; flex: 1" />
+                  </div>
+                </td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="empty-state" id="c-empty" hidden>
+      <h3>No customers found</h3>
+      <p id="c-empty-message">Try a different search term, or clear the filters.</p>
+      <button class="btn btn-primary" type="button" id="c-empty-reset">Reset search</button>
+    </div>
+
+    <nav class="pagination" id="c-pagination" aria-label="Customer list pages"></nav>
+  </section>
+</BaseLayout>
+
+<style is:global>
+  .list-summary {
+    margin-bottom: var(--space-3);
+    min-height: 1.2em;
+  }
+
+  .table-card {
+    padding-top: var(--space-3);
+  }
+
+  .cell-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  .cell-stack strong {
+    font-weight: 650;
+  }
+
+  .cell-stack .muted {
+    font-size: var(--text-xs);
+  }
+
+  .mono {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    white-space: nowrap;
+  }
+
+  .count-chip {
+    display: inline-grid;
+    place-items: center;
+    min-width: 26px;
+    height: 22px;
+    padding: 0 0.4rem;
+    border-radius: var(--radius-full);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+</style>
+
+<script>
+  import { crmStore, loadCollections } from '../../state/crm-store';
+  import {
+    CUSTOMER_PAGE_SIZE,
+    buildCustomerSearch,
+    filterCustomers,
+    inquiryCountByCustomer,
+    parseCustomerParams,
+    sortCustomers,
+    type CustomerListParams,
+  } from '../../lib/customer-query';
+  import { formatDate } from '../../lib/format';
+  import { el, clear } from '../../scripts/ui/dom';
+  import { renderPagination } from '../../scripts/ui/pagination';
+  import type { Customer } from '../../types/models';
+
+  const rowsHost = document.getElementById('c-rows');
+  const tableWrap = document.getElementById('c-table-wrap');
+  const emptyState = document.getElementById('c-empty');
+  const emptyMessage = document.getElementById('c-empty-message');
+  const summary = document.getElementById('c-summary');
+  const paginationHost = document.getElementById('c-pagination');
+  const qInput = document.getElementById('cq') as HTMLInputElement | null;
+  const sortSelect = document.getElementById('csort') as HTMLSelectElement | null;
+  const resetButton = document.getElementById('creset');
+  const emptyReset = document.getElementById('c-empty-reset');
+
+  let params: CustomerListParams = parseCustomerParams(window.location.search);
+  let loadToken = 0;
+  let searchTimer = 0;
+
+  const viewUrl = (id: string): string => `/customers/view/?id=${encodeURIComponent(id)}`;
+
+  function syncControls(): void {
+    if (qInput) qInput.value = params.search;
+    if (sortSelect) sortSelect.value = params.sort;
+  }
+
+  function syncUrl(): void {
+    const search = buildCustomerSearch(params);
+    window.history.replaceState(null, '', `${window.location.pathname}${search}`);
+  }
+
+  function showSkeleton(): void {
+    if (!rowsHost) return;
+    clear(rowsHost);
+    for (let i = 0; i < 5; i += 1) {
+      rowsHost.appendChild(
+        el('tr', { 'aria-hidden': 'true' }, [
+          el('td', { colspan: '6', style: 'padding: 0.75rem' }, [
+            el('div', { class: 'skeleton-row' }, [
+              el('div', { class: 'skeleton', style: 'height: 1rem; flex: 2' }),
+              el('div', { class: 'skeleton', style: 'height: 1rem; flex: 1' }),
+              el('div', { class: 'skeleton', style: 'height: 1rem; flex: 1' }),
+            ]),
+          ]),
+        ]),
+      );
+    }
+    if (tableWrap) tableWrap.hidden = false;
+    if (emptyState) emptyState.hidden = true;
+    if (summary) summary.textContent = 'Loading customers…';
+  }
+
+  function renderError(message: string): void {
+    if (summary) summary.textContent = `Could not load customers: ${message}`;
+    if (rowsHost) clear(rowsHost);
+    if (tableWrap) tableWrap.hidden = true;
+    if (emptyState) emptyState.hidden = true;
+  }
+
+  function buildRow(customer: Customer, inquiryCount: number): HTMLTableRowElement {
+    const tr = el('tr', { class: 'clickable' }, [
+      el('td', { 'data-label': 'Customer' }, [
+        el('span', { class: 'cell-stack' }, [
+          el('strong', {}, [customer.fullName]),
+          el('span', { class: 'muted' }, [customer.email]),
+        ]),
+      ]),
+      el('td', { 'data-label': 'Company' }, [customer.companyName ?? '—']),
+      el('td', { 'data-label': 'Location' }, [customer.location ?? '—']),
+      el('td', { 'data-label': 'Inquiries' }, [
+        el('span', { class: 'count-chip' }, [String(inquiryCount)]),
+      ]),
+      el('td', { 'data-label': 'Updated' }, [formatDate(customer.updatedAt)]),
+      el('td', { 'data-label': '' }, [
+        el('a', { class: 'btn', href: viewUrl(customer.id) }, ['View']),
+      ]),
+    ]);
+    tr.addEventListener('click', (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest('a, button') !== null) return;
+      window.location.href = viewUrl(customer.id);
+    });
+    return tr;
+  }
+
+  function renderResults(all: Customer[], counts: Map<string, number>): void {
+    const filtered = filterCustomers(all, params.search);
+    const sorted = sortCustomers(filtered, params.sort, counts);
+
+    const totalPages = Math.max(1, Math.ceil(sorted.length / CUSTOMER_PAGE_SIZE));
+    const page = Math.min(Math.max(params.page, 1), totalPages);
+    if (page !== params.page) {
+      params.page = page;
+      syncUrl();
+    }
+    const pageItems = sorted.slice((page - 1) * CUSTOMER_PAGE_SIZE, page * CUSTOMER_PAGE_SIZE);
+
+    const start = (page - 1) * CUSTOMER_PAGE_SIZE + 1;
+    const end = start + pageItems.length - 1;
+    const searching = params.search.trim() !== '';
+
+    if (summary) {
+      if (sorted.length === 0) {
+        summary.textContent = 'No customers found.';
+      } else {
+        summary.textContent = `Showing ${start}–${end} of ${sorted.length} ${
+          searching ? 'matching ' : ''
+        }customer${sorted.length === 1 ? '' : 's'}`;
+      }
+    }
+
+    if (sorted.length === 0) {
+      if (rowsHost) clear(rowsHost);
+      if (tableWrap) tableWrap.hidden = true;
+      if (emptyState) emptyState.hidden = false;
+      if (emptyMessage) {
+        emptyMessage.textContent = searching
+          ? `No customers match “${params.search}”. Try another term or clear the search.`
+          : 'No customer records exist yet.';
+      }
+      if (paginationHost) {
+        renderPagination(paginationHost, {
+          page: 1,
+          totalPages: 1,
+          label: 'customers',
+          onPageChange: () => undefined,
+        });
+      }
+      return;
+    }
+
+    if (tableWrap) tableWrap.hidden = false;
+    if (emptyState) emptyState.hidden = true;
+    if (rowsHost) {
+      clear(rowsHost);
+      for (const customer of pageItems) {
+        rowsHost.appendChild(buildRow(customer, counts.get(customer.id) ?? 0));
+      }
+    }
+    if (paginationHost) {
+      renderPagination(paginationHost, {
+        page,
+        totalPages,
+        label: 'customers',
+        onPageChange: (next) => {
+          params.page = next;
+          syncUrl();
+          void refresh();
+        },
+      });
+    }
+  }
+
+  async function refresh(): Promise<void> {
+    const token = ++loadToken;
+    showSkeleton();
+    try {
+      if (crmStore.get().customers === null || crmStore.get().inquiries === null) {
+        await loadCollections(['customers', 'inquiries']);
+      }
+      const state = crmStore.get();
+      if (token !== loadToken) return;
+      if (!state.customers || !state.inquiries) {
+        renderError(state.lastError ?? 'no records returned');
+        return;
+      }
+      renderResults(state.customers, inquiryCountByCustomer(state.inquiries));
+    } catch (error) {
+      if (token !== loadToken) return;
+      renderError(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  function applyChange(): void {
+    params.page = 1;
+    syncUrl();
+    void refresh();
+  }
+
+  function resetSearch(): void {
+    params = { search: '', sort: 'name', page: 1 };
+    syncControls();
+    applyChange();
+  }
+
+  qInput?.addEventListener('input', () => {
+    window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(() => {
+      params.search = qInput.value;
+      applyChange();
+    }, 250);
+  });
+
+  sortSelect?.addEventListener('change', () => {
+    params.sort = sortSelect.value as CustomerListParams['sort'];
+    applyChange();
+  });
+
+  resetButton?.addEventListener('click', resetSearch);
+  emptyReset?.addEventListener('click', resetSearch);
+
+  syncControls();
+  void refresh();
+</script>

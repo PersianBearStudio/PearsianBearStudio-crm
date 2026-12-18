@@ -1,0 +1,20 @@
+---
+import { STATUS_META } from '../../lib/status';
+import type { InquiryStatus } from '../../types/models';
+
+interface Props {
+  status: InquiryStatus;
+  size?: 'sm' | 'md';
+}
+
+const { status, size = 'md' } = Astro.props;
+const meta = STATUS_META[status];
+---
+
+<span
+  class:list={['status-pill', { sm: size === 'sm' }]}
+  style={`--pill-bg: var(${meta.colorVar}-soft); --pill-color: var(${meta.colorVar});`}
+  title={meta.description}
+>
+  {meta.label}
+</span>

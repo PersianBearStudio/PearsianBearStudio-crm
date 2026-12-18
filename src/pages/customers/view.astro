@@ -1,0 +1,585 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="Customer" active="customers">
+  <!-- Loading skeleton -->
+  <div id="c-loading" aria-label="Loading customer">
+    <div class="card skeleton-head">
+      <div class="skeleton" style="height: 1.4rem; width: 14rem"></div>
+      <div class="skeleton" style="height: 0.9rem; width: 20rem; margin-top: 0.6rem"></div>
+    </div>
+    <div class="cust-grid">
+      <div class="card">
+        <div class="skeleton" style="height: 1rem; width: 40%"></div>
+        <div class="skeleton" style="height: 7rem; margin-top: 1rem"></div>
+      </div>
+      <div class="card">
+        <div class="skeleton" style="height: 1rem; width: 60%"></div>
+        <div class="skeleton" style="height: 5rem; margin-top: 1rem"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Not found -->
+  <section class="card empty-state" id="c-not-found" hidden>
+    <h3>Customer not found</h3>
+    <p id="c-not-found-message">That customer does not exist.</p>
+    <a class="btn btn-primary" href="/customers/">Back to customers</a>
+  </section>
+
+  <!-- Content -->
+  <div id="c-content" hidden>
+    <div class="card detail-head">
+      <div class="head-main">
+        <span class="mono" id="cv-id"></span>
+        <h2 class="head-title" id="cv-name"></h2>
+        <p class="muted text-sm" id="cv-meta"></p>
+      </div>
+      <div class="head-actions">
+        <a class="btn" href="/customers/">← All customers</a>
+      </div>
+    </div>
+
+    <div class="cust-grid">
+      <div class="col-main">
+        <section class="card" aria-labelledby="contact-title">
+          <h3 class="card-title" id="contact-title">Contact information</h3>
+          <dl class="fields" id="cv-fields"></dl>
+        </section>
+
+        <section class="card" aria-labelledby="cv-notes-title">
+          <h3 class="card-title" id="cv-notes-title">Internal notes</h3>
+          <p class="muted text-sm notes-hint">Visible only to administrators.</p>
+          <textarea class="textarea" id="cv-notes" rows="5" aria-label="Customer internal notes"></textarea>
+          <div class="notes-actions">
+            <button class="btn btn-primary" type="button" id="cv-save-notes">Save notes</button>
+            <span class="muted text-sm" id="cv-notes-status" role="status"></span>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="proj-history-title">
+          <div class="card-head">
+            <h3 class="card-title" id="proj-history-title">Associated inquiries</h3>
+            <span class="muted text-sm" id="cv-inq-summary"></span>
+          </div>
+          <div class="list-rows" id="cv-inquiries"></div>
+        </section>
+      </div>
+
+      <div class="col-side">
+        <section class="card" aria-labelledby="cv-comm-title">
+          <h3 class="card-title" id="cv-comm-title">Communication history</h3>
+          <p class="muted text-sm comm-honesty">Recorded history — nothing here was delivered by this CRM.</p>
+          <div class="comm-list" id="cv-comms"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+</BaseLayout>
+
+<style is:global>
+  .skeleton-head {
+    margin-bottom: var(--space-4);
+  }
+
+  .detail-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+    margin-bottom: var(--space-4);
+  }
+
+  .head-main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+
+  .head-title {
+    font-size: var(--text-xl);
+  }
+
+  .head-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+  }
+
+  .cust-grid {
+    display: grid;
+    grid-template-columns: 1.7fr 1fr;
+    gap: var(--space-4);
+    align-items: start;
+  }
+
+  @media (max-width: 980px) {
+    .cust-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .col-main,
+  .col-side {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+  }
+
+  .fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: var(--space-4);
+    margin: var(--space-4) 0 0;
+  }
+
+  .fields dt {
+    font-size: var(--text-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    font-weight: 700;
+    margin-bottom: 3px;
+  }
+
+  .fields dd {
+    margin: 0;
+    font-size: var(--text-sm);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .fields dd a {
+    color: var(--accent-text);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .notes-hint,
+  .comm-honesty {
+    margin-bottom: var(--space-3);
+  }
+
+  .notes-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-top: var(--space-3);
+  }
+
+  .card-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
+    flex-wrap: wrap;
+  }
+
+  /* Inquiry rows inside the customer detail */
+  .list-rows {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .list-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: 0.6rem 0.25rem;
+    border-bottom: 1px solid var(--border);
+    font-size: var(--text-sm);
+    transition: background var(--dur-fast) var(--ease);
+  }
+
+  .list-row:last-child {
+    border-bottom: none;
+  }
+
+  a.list-row:hover {
+    background: var(--bg-surface-2);
+    border-radius: var(--radius-sm);
+  }
+
+  .list-row .row-main {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .list-row .row-title {
+    font-weight: 650;
+  }
+
+  .list-row .row-sub {
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+  }
+
+  .list-row .row-side {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    flex-shrink: 0;
+  }
+
+  .empty-inline {
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+    font-style: italic;
+  }
+
+  /* Communication items (same vocabulary as inquiry detail) */
+  .comm-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .comm-item {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: var(--space-3);
+    background: var(--bg-surface-2);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .comm-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+    font-size: var(--text-xs);
+  }
+
+  .comm-channel {
+    font-weight: 750;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-secondary);
+  }
+
+  .comm-direction {
+    padding: 0.05rem 0.4rem;
+    border-radius: var(--radius-full);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+    text-transform: capitalize;
+  }
+
+  .comm-status {
+    font-weight: 700;
+    padding: 0.05rem 0.45rem;
+    border-radius: var(--radius-full);
+  }
+
+  .comm-status.s-draft {
+    color: var(--status-closed);
+    background: var(--status-closed-soft);
+  }
+
+  .comm-status.s-queued {
+    color: var(--warning);
+    background: var(--warning-soft);
+  }
+
+  .comm-status.s-sent {
+    color: var(--success);
+    background: var(--success-soft);
+  }
+
+  .comm-status.s-failed {
+    color: var(--danger);
+    background: var(--danger-soft);
+  }
+
+  .comm-time {
+    margin-left: auto;
+    color: var(--text-muted);
+  }
+
+  .comm-subject {
+    font-weight: 650;
+    font-size: var(--text-sm);
+  }
+
+  .comm-recipient {
+    font-size: var(--text-xs);
+    overflow-wrap: anywhere;
+  }
+
+  .comm-body {
+    font-size: var(--text-xs);
+    color: var(--text-secondary);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .comm-related {
+    font-size: 10px;
+    font-family: var(--font-mono);
+    color: var(--text-muted);
+  }
+
+  .mono {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    white-space: nowrap;
+  }
+</style>
+
+<script>
+  import { crmStore, ensureSettings, fetchCommunications, fetchCustomer, loadCollections } from '../../state/crm-store';
+  import { saveCustomer } from '../../state/actions';
+  import { CHANNEL_LABELS, communicationStatusText } from '../../lib/communications';
+  import { formatDate, formatDateTime } from '../../lib/format';
+  import { el, clear } from '../../scripts/ui/dom';
+  import { statusPill } from '../../scripts/ui/status-pill';
+  import { showToast } from '../../scripts/ui/toast';
+  import type { Communication, Customer, Inquiry } from '../../types/models';
+
+  const loading = document.getElementById('c-loading');
+  const notFound = document.getElementById('c-not-found');
+  const notFoundMessage = document.getElementById('c-not-found-message');
+  const content = document.getElementById('c-content');
+
+  const idParam = new URLSearchParams(window.location.search).get('id');
+
+  let customer: Customer | null = null;
+  let inquiries: Inquiry[] = [];
+  let communications: Communication[] = [];
+
+  function showNotFound(message: string): void {
+    if (loading) loading.hidden = true;
+    if (content) content.hidden = true;
+    if (notFound) notFound.hidden = false;
+    if (notFoundMessage) notFoundMessage.textContent = message;
+    document.title = 'Customer not found · PersianBearStudio CRM';
+  }
+
+  function setText(id: string, text: string): void {
+    const node = document.getElementById(id);
+    if (node) node.textContent = text;
+  }
+
+  function fieldRow(label: string, value: string): HTMLElement {
+    return el('div', {}, [el('dt', {}, [label]), el('dd', {}, [value === '' ? '—' : value])]);
+  }
+
+  function renderHead(): void {
+    if (!customer) return;
+    setText('cv-id', customer.id);
+    setText('cv-name', customer.companyName ?? customer.fullName);
+    const meta = document.getElementById('cv-meta');
+    if (meta) {
+      meta.textContent = `${customer.fullName} · Created ${formatDate(customer.createdAt)} · Last updated ${formatDateTime(customer.updatedAt)}`;
+    }
+    document.title = `${customer.companyName ?? customer.fullName} · PersianBearStudio CRM`;
+  }
+
+  function renderFields(): void {
+    if (!customer) return;
+    const host = document.getElementById('cv-fields');
+    if (!host) return;
+    clear(host);
+
+    host.appendChild(fieldRow('Full name', customer.fullName));
+    host.appendChild(fieldRow('Email', customer.email));
+    host.appendChild(fieldRow('Company', customer.companyName ?? ''));
+    host.appendChild(fieldRow('Phone', customer.phone ?? ''));
+    if (customer.website && customer.website.trim() !== '') {
+      host.appendChild(
+        el('div', {}, [
+          el('dt', {}, ['Website']),
+          el('dd', {}, [
+            el('a', { href: customer.website, rel: 'noopener noreferrer', target: '_blank' }, [
+              customer.website,
+            ]),
+          ]),
+        ]),
+      );
+    } else {
+      host.appendChild(fieldRow('Website', ''));
+    }
+    host.appendChild(fieldRow('Location', customer.location ?? ''));
+    host.appendChild(fieldRow('Customer ID', customer.id));
+    host.appendChild(fieldRow('Created', formatDateTime(customer.createdAt)));
+    host.appendChild(fieldRow('Last updated', formatDateTime(customer.updatedAt)));
+  }
+
+  function renderInquiries(): void {
+    const host = document.getElementById('cv-inquiries');
+    const summary = document.getElementById('cv-inq-summary');
+    if (!host) return;
+    clear(host);
+
+    const mine = inquiries.filter((inquiry) => inquiry.customerId === customer?.id);
+
+    if (summary) {
+      if (mine.length === 0) {
+        summary.textContent = 'No inquiries yet';
+      } else {
+        const done = mine.filter(
+          (inquiry) => inquiry.status === 'resolved' || inquiry.status === 'closed',
+        ).length;
+        summary.textContent = `${mine.length} ${mine.length === 1 ? 'inquiry' : 'inquiries'} · ${done} resolved or closed`;
+      }
+    }
+
+    if (mine.length === 0) {
+      host.appendChild(
+        el('p', { class: 'empty-inline' }, [
+          'This customer has no inquiries yet - their record is ready for when one arrives.',
+        ]),
+      );
+      return;
+    }
+
+    const sorted = [...mine].sort((a, b) =>
+      a.submittedAt < b.submittedAt ? 1 : a.submittedAt > b.submittedAt ? -1 : 0,
+    );
+
+    for (const inquiry of sorted) {
+      host.appendChild(
+        el('a', { class: 'list-row', href: `/inquiries/view/?id=${encodeURIComponent(inquiry.id)}` }, [
+          el('span', { class: 'row-main' }, [
+            el('span', { class: 'row-title' }, [inquiry.projectType]),
+            el('span', { class: 'row-sub' }, [
+              `${inquiry.id} · submitted ${formatDate(inquiry.submittedAt)}`,
+            ]),
+          ]),
+          el('span', { class: 'row-side' }, [statusPill(inquiry.status, 'sm')]),
+        ]),
+      );
+    }
+  }
+
+  function renderCommunications(): void {
+    const host = document.getElementById('cv-comms');
+    if (!host) return;
+    clear(host);
+
+    if (communications.length === 0) {
+      host.appendChild(
+        el('p', { class: 'empty-inline' }, ['No communications recorded for this customer yet.']),
+      );
+      return;
+    }
+
+    for (const comm of communications) {
+      host.appendChild(
+        el('article', { class: 'comm-item' }, [
+          el('div', { class: 'comm-head' }, [
+            el('span', { class: 'comm-channel' }, [CHANNEL_LABELS[comm.channel]]),
+            el('span', { class: 'comm-direction' }, [comm.direction]),
+            el('span', { class: `comm-status s-${comm.status}` }, [communicationStatusText(comm)]),
+            el('span', { class: 'comm-time' }, [formatDateTime(comm.createdAt)]),
+          ]),
+          el('div', { class: 'comm-subject' }, [comm.subject]),
+          el('div', { class: 'comm-recipient muted' }, [`To: ${comm.recipientEmail}`]),
+          el('p', { class: 'comm-body' }, [comm.body]),
+          el('span', { class: 'comm-related' }, [`${comm.id} · ${comm.inquiryId}`]),
+        ]),
+      );
+    }
+  }
+
+  async function handleNotesSave(): Promise<void> {
+    if (!customer) return;
+    const input = document.getElementById('cv-notes') as HTMLTextAreaElement | null;
+    const status = document.getElementById('cv-notes-status');
+    const button = document.getElementById('cv-save-notes') as HTMLButtonElement | null;
+    if (!input || !button) return;
+
+    button.disabled = true;
+    if (status) status.textContent = 'Saving…';
+    try {
+      customer = await saveCustomer(customer.id, { notes: input.value });
+      renderHead();
+      if (status) status.textContent = 'Saved.';
+      showToast('Customer notes saved.', 'success');
+    } catch (error) {
+      if (status) status.textContent = '';
+      showToast(
+        `Could not save notes: ${error instanceof Error ? error.message : String(error)}`,
+        'error',
+      );
+    } finally {
+      button.disabled = false;
+      window.setTimeout(() => {
+        if (status) status.textContent = '';
+      }, 2500);
+    }
+  }
+
+  async function boot(): Promise<void> {
+    if (!idParam || idParam.trim() === '') {
+      showNotFound('No customer id was provided in the URL. Open one from the customer list.');
+      return;
+    }
+
+    try {
+      customer = await fetchCustomer(idParam);
+    } catch (error) {
+      showNotFound(
+        `Could not load the customer: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return;
+    }
+
+    if (!customer) {
+      showNotFound(`No customer with the id “${idParam}” was found.`);
+      return;
+    }
+
+    // Review F1: activate the stored date format before the first date is
+    // formatted (this view renders its head before collections load).
+    await ensureSettings();
+
+    if (loading) loading.hidden = true;
+    if (content) content.hidden = false;
+
+    const notesInput = document.getElementById('cv-notes') as HTMLTextAreaElement | null;
+    if (notesInput) notesInput.value = customer.notes;
+
+    renderHead();
+    renderFields();
+
+    document.getElementById('cv-save-notes')?.addEventListener('click', () => {
+      void handleNotesSave();
+    });
+
+    // Inquiries + communications load alongside the head.
+    try {
+      await loadCollections(['inquiries']);
+      inquiries = crmStore.get().inquiries ?? [];
+    } catch {
+      inquiries = [];
+    }
+    renderInquiries();
+
+    try {
+      communications = await fetchCommunications({ customerId: customer.id });
+    } catch {
+      communications = [];
+    }
+    renderCommunications();
+  }
+
+  void boot().catch((error: unknown) => {
+    console.error('[crm] customer detail failed:', error);
+    showNotFound(error instanceof Error ? error.message : String(error));
+  });
+</script>
