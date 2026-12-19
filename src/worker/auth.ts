@@ -141,7 +141,10 @@ export async function requestPasswordGrant(
       body: JSON.stringify({ email, password }),
     });
   } catch (error) {
-    logServer('login fetch failed', error instanceof Error ? error.name : 'unknown');
+    logServer(
+      'login fetch failed',
+      error instanceof Error ? `${error.name}: ${error.message}` : 'unknown',
+    );
     return { ok: false, networkError: true };
   }
 

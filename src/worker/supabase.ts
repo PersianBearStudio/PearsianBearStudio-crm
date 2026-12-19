@@ -35,7 +35,11 @@ export async function restRequest<T>(
     body?: unknown;
     extraHeaders?: Record<string, string>;
   } = {},
-  deps: { fetchImpl: typeof fetch } = { fetchImpl: fetch },
+  deps: { fetchImpl: typeof fetch } = {
+    // Bind to the global scope: workerd rejects a detached `fetch`
+    // ("Illegal invocation") when it is invoked as `deps.fetchImpl(...)`.
+    fetchImpl: globalThis.fetch.bind(globalThis),
+  },
 ): Promise<RestResult<T>> {
   const method = init.method ?? 'GET';
   let response: Response;

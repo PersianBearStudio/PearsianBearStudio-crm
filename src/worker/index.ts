@@ -36,7 +36,10 @@ const worker = {
   async fetch(request: Request, env: WorkerEnv, _ctx: CloudflareExecutionContext): Promise<Response> {
     const deps: RouterDeps = {
       env,
-      fetchImpl: fetch,
+      // workerd rejects a detached `fetch` with "Illegal invocation"
+      // (`deps.fetchImpl(...)` would run it with the wrong `this`), so bind
+      // it to the global scope before handing it to the handlers.
+      fetchImpl: globalThis.fetch.bind(globalThis),
       rateLimit: rateLimiterFrom(env.AUTH_RATE_LIMITER),
       apiRateLimit: rateLimiterFrom(env.API_RATE_LIMITER),
     };
