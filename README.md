@@ -2,8 +2,14 @@
 
 Private CRM administration panel for PersianBearStudio.
 **Status: release 1.0.0. Every local gate passes (build, typecheck, 108 unit
-tests, 29 DB checks, CSP scan). Nothing is deployed to production — see
+tests, 29 DB checks, CSP scan). A staging Worker is live at
+<https://persianbear-crm.persianbearstudio.workers.dev> (workers.dev only, no
+custom hostname, no production traffic); production is not deployed — see
 [`DEPLOYMENT.md`](DEPLOYMENT.md) and [Deploy to Cloudflare](#deploy-to-cloudflare).**
+
+The staging Worker serves the app and reaches Supabase Auth, but the CRM
+database schema is **not** applied yet: migrations `0001`–`0013` still have to
+be run against the Supabase project before it holds any data.
 
 Data lives in Supabase behind a Cloudflare Worker. Authentication is real
 Supabase Auth with HttpOnly cookies. There is **no mock fallback** — without a
@@ -108,8 +114,8 @@ string (`/inquiries/?status=pending_review`); `/emails/` accepts
 
 The Worker serves every HTML and API response itself (session gate,
 `Cache-Control: no-store`, security headers); fingerprinted assets are served
-from the edge with `public/_headers`. **Production is not deployed** — see
-`DEPLOYMENT.md`.
+from the edge with `public/_headers`. **Production is not deployed** — the only
+deployment so far is the staging Worker above; see `DEPLOYMENT.md`.
 
 ## Deploy to Cloudflare
 
